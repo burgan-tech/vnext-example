@@ -16,7 +16,7 @@ start-declarative-mapping-lab → ready (Initial)
    ├─ run-transition-mapping  onExecutionTasks: dml-http-echo  input + output  → transition-mapped (Finish)
    ├─ run-entry-mapping       (task'sız)                                       → entry-mapped (Finish)
    │                          entry-mapped.onEntries: dml-http-echo  output select $.body, into YOK
-   └─ run-bad-cast            onExecutionTasks: dml-http-echo  output "gold".AsInt32()  → transition-mapped
+   └─ run-bad-cast            onExecutionTasks: dml-http-echo  output result.body.level.AsInt32()  → transition-mapped
 ```
 
 `dml-http-echo` (Http, tip 6) MockLab `POST /api/dml/echo`'yu çağırır. URL'i `API_BASEURL/api/dml/echo`'dur; her binding'in input bloğu `$.url`'i `task.url.ToString().Replace("API_BASEURL", config.get("Example:ApiBaseUrl", "http://localhost:3001"))` ile çözer. Route istek gövdesindeki
@@ -30,7 +30,7 @@ yazdığını**, instance verisi de output bloğunun ne yazdığını kanıtlar.
 | --- | --- |
 | `TransitionTask_InputAndOutputBlocks_WriteTheExpectedData` | Input: `$.url` = `API_BASEURL` config'ten + `?customer=` + `urlEncode(data.customer.id)` (output `task.url` ile `$.dml.calledUrl`'e yazar; test `…/api/dml/echo?customer=c-42` ile bittiğini ve yer tutucunun kalmadığını doğrular), `select $.data.customer into $.body.customer`, `set` ile `$.body.customerId` ve `$.headers.x-channel`; task'ın statik gövdesi (`source: static`) korunur. Output: `echo` alt ağacı `into $.dml.echo`, ardından `set`: `result.body.score.AsInt32() + 10` = 97, `result.statusCode` = 200, `instance.currentState` = `ready` (ChangeState'ten önce), `instance.key`, `now`, `user.available` = true (kullanıcı hop'u), `input.amount` = 5 (transition gövdesi). Eksik ara üye (`data.nope.deeper`) hiçbir şey yazmaz, hata da vermez. Instance `transition-mapped`'te `C` |
 | `EntryTask_SelectWithoutInto_MergesAtTheDataRoot` | `onEntries` binding'i: `select $.body` + `into` yok → seçilen nesne verinin köküne merge olur (`score`, `level`, `echo` kökte); `instance.currentState` girişte `entry-mapped`; başlangıç verisi korunur |
-| `OutputExpressionError_FaultsTheInstance_AndWritesNothing` | `"gold".AsInt32()` eksik değer değil hatadır: mapping başarısız olur, boundary olmadığı için instance `F` (vnext#1257); delta'nın hiçbir parçası yazılmaz |
+| `OutputExpressionError_FaultsTheInstance_AndWritesNothing` | `result.body.level.AsInt32()` (`level` = `"gold"`) eksik değer değil hatadır: mapping başarısız olur, boundary olmadığı için instance `F` (vnext#1257); delta'nın hiçbir parçası yazılmaz |
 | `Publish_RejectsInvalidBindings` (×2) | `mapping` + `output` birlikte → 400, mesaj `cannot carry both a 'mapping' script`; derlenmeyen ifade → 400, konum `output.set['$.dml.x']`. İkisinde de konum `states[ready].transitions[run-transition-mapping].onExecutionTasks[0]` |
 
 ## Dikkat noktaları
@@ -142,6 +142,90 @@ Dikkat noktaları:
 - CacheAside sonucu `metadata.CacheHit`'i bildirimsel `result`'ta görünmez (`result` = `body`/`headers`/`statusCode`);
   hit, kaynak zamanında damgalanan `cachedAt` ve MockLab çağrı sayısıyla kanıtlanır.
 
+## Task binding'i dışındaki bloklar: transition ve SubFlow (`DeclarativeTransitionSubFlowTests`)
+
+**İddia:** Aynı `select` / `into` / `set` grameri C# `mapping` script'i yerine üç yerde daha çalışır: transition
+`output` (`startTransition` dahil), SubFlow state `input` (çocuğun başlatma belgesi `{ attributes, headers, key, tags }`)
+ve SubFlow `output` (`result = { data, status }`, varsayılan `select` `$.data`, tamamlanma **ve** fault yolunda).
+Sözleşme: vnext `docs/runtime/declarative-task-mappings.md` § "Blocks outside task bindings".
+
+```
+dml-transition-subflow (1.0.0, F)
+  start  output: select $.input.customer into $.customer, set $.startedVia = "start-output"  → ready
+  ready (Initial)
+    ├─ submit     output: select $.input.order into $.order, set previousState = instance.currentState, submittedAt = now → submitted (Finish)
+    └─ run-child  → child-run (SubFlow S → dml-sf-child 1.0.0)
+                    input:  attributes.customerId = data.customer.id, .mode = input.mode, .amount = input.amount,
+                            headers.x-channel = "web", key = input.childKey.ToString(),
+                            tags = new string[] { "dml-child", "declarative-input" }
+                    output: into $.child (select yok → $.data), set childOutcome = result.status, childAmount = result.data.amount
+                  child-run ─ after-child (auto, rule true) → child-settled (Finish)
+
+dml-sf-child (1.0.0, S)
+  child-entered (Initial) ─ to-done (auto, mode == "complete") → child-done
+                          └ to-wait (auto, mode == "wait")     → child-wait ─ finish → child-done
+                                                                            └ fail   dml-http-echo output result.body.level.AsInt32() (boundary yok) → child F
+```
+
+| Test | İddia |
+| --- | --- |
+| `StartOutput_SetsInitialData` | Start'ın `output`'u boş delta'dan başlar: ilk veri yalnız `customer` (select + into) ve `startedVia`; start gövdesindeki `noise` yazılmaz. Instance `ready`/`A` |
+| `TransitionOutput_WritesOnlyTheDelta` | `submit` gövdesinin `order`'ı `$.order`'a, `previousState = ready` (ChangeState'ten önce), `submittedAt` zaman damgası; gövdedeki `noise` yazılmaz, önceki veri (`customer`, `startedVia`) derin merge ile kalır. `submitted`/`C` |
+| `SubFlowInput_ChildGetsAttributesKeyTags` | Çocuk instance'ın `key`'i testin `childKey`'i; `tags` yazılan iki etiketi içerir (runtime kendi `parent.key/domain/flow`, `root.instance` etiketlerini öne ekler); `attributes` = `customerId` (parent verisi), `mode`, `amount` (hop gövdesi) ve başka hiçbir şey (`customer` yok) |
+| `SubFlowOutput_Completed_WritesResultData` | `mode=complete`: çocuk start'ta biter; parent'ta `child` = çocuğun verisi (varsayılan `$.data`), `childOutcome = "completed"`, `childAmount = 40`; parent `child-settled`/`C` |
+| `SubFlowOutput_Faulted_WritesStatus` | `mode=wait` → çocukta `fail` → çocuk `F`; parent (boundary yok) `F`, yine de blok delta'sı yazılır: `childOutcome = "faulted"`, `childAmount = 60`, `child.mode = wait` |
+
+Dikkat noktaları:
+
+- **Çocuğun `tags`'i yalnız yazılanlar değildir:** runtime soy etiketlerini (`parent.key:…`, `parent.domain:…`,
+  `parent.flow:…`, `root.instance:…`) başa ekler; test bu yüzden `Contains` ile bakar.
+- `run-child` geçişinin kendi `output` bloğu yok, gövdesi (`mode`, `amount`, `childKey`) parent verisine eskisi gibi merge olur.
+- Fault testi MockLab ister (çocuğun `fail` task'ı `dml-http-echo`); yoksa **skip**. Diğer dördü MockLab'siz koşar.
+- `run-child` parent'ı Busy'de bırakır (SubFlow sahipliği); test `RunAcceptedAsync` yerine 202'yi kabul edip çocuğu bekler.
+
+## Event ve output blokları (`DeclarativeEventOutputTests`)
+
+**İddia:** Aynı gramer üç yerde daha script'in yerini alır (vnext#1229 faz C2): event `input` (`IEventMapping` yerine,
+belge `{ key, attributes }`), workflow `output` ve function `output` (çıktı script'i yerine, belge
+`{ data, statusCode, headers }`). Sözleşme: vnext `docs/runtime/declarative-task-mappings.md` § "Event input, workflow
+output and function output".
+
+```
+dml-event-output (1.0.0, F)
+  event.input: select $.input.order into $.attributes.order,
+               set $.key = input.orderId.ToString(), orderId, startedBy = "event", channel = headers["x-channel"]
+  output (yalnız sync yanıt): select $.data.order into $.data.order,
+               set via = "workflow-output", inputAmount = input.order.amount, state = instance.currentState,
+                   $.statusCode = 201, $.headers.x-dml-state = instance.currentState
+  start → awaiting (Initial) ─ approve-by-event (triggerType 3)
+                                 event.input: set $.key = input.orderId, decision, approvedBy, approvedVia = "event-input"
+                               → approved (Finish)
+
+dml-fn-wrapped (1.0.0, D, rawResponse false) / dml-fn-raw (1.0.0, D, rawResponse true)
+  onExecutionTasks: dml-http-echo ×2, variableKey first / second (input bloğu: URL config'ten, body.customerId, x-channel)
+  wrapped output: select $.first.body.echo into $.data.first, set secondCustomer, scoreSum, firstStatus, requested = input.customerId
+  raw output:     select $.second.body.echo into $.data.echo, set firstChannel, level, $.statusCode = 202,
+                  $.headers.x-dml-score = (result.first.body.score + 1)
+```
+
+| Test | İddia |
+| --- | --- |
+| `StartEvent_InputBlock_CreatesInstance` | `action=start` event'i: instance'ın `key`'i `input.orderId`; veri = yalnız bloğun yazdıkları (`order`, `orderId`, `startedBy`, event header'ından `channel`); payload'daki `noise` yok. `awaiting`/`A` |
+| `TransitionEvent_InputBlock_MovesInstance` | `action=transition&transitionKey=approve-by-event`: blok `$.key` ile AKTİF instance'ı bulur, `attributes` gövde olur; `approved`/`C`, `decision`/`approvedBy`/`approvedVia` yazılır, `noise` yok, start verisi kalır |
+| `SyncStart_WorkflowOutputBlock_ShapesResponse` | `start?sync=true` yanıtı standart zarf değil blok belgesi: 201, `x-dml-state: awaiting`, gövde `order` + `via` + `inputAmount` (`input` = start `attributes`'ı) + `state`; `id` yok. Instance verisi bloktan etkilenmez |
+| `Function_OutputBlock_Wrapped` | Yanıt `{ dmlFnWrapped: data }`; `result.first`/`result.second` iki task slotu (`body` = yanıt gövdesi, `statusCode` = 200), `scoreSum` 174, `input` istek gövdesi |
+| `Function_OutputBlock_Raw` | Yanıt sarılmaz: gövde = `data`, HTTP 202, `x-dml-score: 88` header'ı |
+
+Dikkat noktaları:
+
+- Event'ler `instances/events`'e doğrudan POST edilir (Dapr aboneliği `EventDrivenLab`'in konusu). Endpoint
+  `[DaprLocalDeliveryOnly]`: lokal host'larda mod `Enforce` olmadığı için kabul edilir; `Enforce` bir ortamda bu testler 403 alır.
+- Event yanıtı instance id taşımaz; test instance'ı `key` filtresiyle bulur.
+- Function testleri MockLab ister (`dml-http-echo`); yoksa **skip**. Event ve workflow output testleri MockLab'siz koşar.
+- İlk koşuda function testleri kırmızıydı ve runtime kusuruydu: `result.<slot>.body` görev yanıt zarfının tamamıydı
+  (`data`/`statusCode`/`isSuccess`…), `statusCode`/`headers` null — vnext `fefd8d2a` ile düzeltildi; testler belgelenmiş
+  yolla (`result.x.body.<alan>`) yazılı kaldı.
+
 ## Nasıl çalıştırılır
 
 Lokalde derlenen runtime'a karşı (container image eski kodu taşır), MockLab ayakta:
@@ -153,7 +237,7 @@ dotnet test tests/Core.IntegrationTests \
   --filter "FullyQualifiedName~DeclarativeMappingLab" -v minimal
 ```
 
-MockLab yoksa MockLab'e bağlı 5 test (3 + iki CacheAside) **skip** eder; publish, timer, lock, auto ve agent testleri yine koşar. Bileşenleri SDK
+MockLab yoksa MockLab'e bağlı testler (task binding'i 3, iki CacheAside, SubFlow fault, iki function output) **skip** eder; publish, timer, lock, auto ve agent testleri yine koşar. Bileşenleri SDK
 `LocalDomainPublisher` publish eder. Şema: yayımlanmış vnext-schema bu blokları henüz tanımıyor;
 `npm run validate` için lokal vnext-schema dalını bağla.
 
@@ -192,3 +276,18 @@ anahtarlı ve gövdeli `book-seat-input` instance'ı, aynı anahtar) → `…-b`
 ifade hatası / script'e düşme log'u yok. `route-channel`: `web` → `channel-web`, `mobile` ve header'sız → `channel-other`
 (hepsi `C`). Deny listesi lokal host'larda tanımlı değil: `Workflow:HeaderExposure:Deny`'ın `headers`'tan da düştüğü
 yalnız runtime unit testleriyle kanıtlı.
+
+✅ **Transition + SubFlow blokları: `DeclarativeTransitionSubFlowTests` 5/5, lab toplam 33/33** (2026-11-26, vnext
+`claude/phase-c1-core` @ 3d1043ae, lokal Debug binary; yeni akışlar `dml-transition-subflow` 1.0.0, `dml-sf-child` 1.0.0).
+İlk koşuda 1 kırmızı test kusuruydu (runtime soy etiketlerini çocuğun `tags`'ine ekler; birebir eşitlik yerine `Contains`).
+Postgres (`dml_transition_subflow."InstancesData"`): `submit` instance'ı 2 sürüm (1.0.0 start delta'sı `customer`+`startedVia`,
+1.0.1 + `order`; `noise` hiçbirinde yok); fault'lanan parent 3 sürüm, son (1.1.0) `childOutcome: "faulted"`, `child`,
+`childAmount: 60` — çıktı bloğu tek append. OpenObserve / Elasticsearch MCP bu oturumda kapalıydı: span ölçümü yok.
+
+✅ **Event ve output blokları: `DeclarativeEventOutputTests` 5/5, lab toplam 38/38** (2026-11-26, vnext `claude/phase-c2`
+@ fefd8d2a, lokal Debug binary; yeni akış `dml-event-output` 1.0.0, function'lar `dml-fn-wrapped` / `dml-fn-raw` 1.0.0).
+İlk koşuda iki function testi kırmızıydı ve runtime kusuruydu (`result.<slot>.body` yanıt zarfının tamamı, `statusCode`/`headers`
+null); fefd8d2a'dan sonra testler değişmeden yeşil. Postgres (`dml_event_output`): event start 1.0.0 `order`/`orderId`/`startedBy`/
+`channel` (`noise` yok); event transition 1.0.1 + `decision`/`approvedBy`/`approvedVia: event-input`; sync start verisi yalnız
+`order` (blok veriye yazmaz). OpenObserve `Script.Execute`: `eventMapping` 3 (ort. 1,07 ms), `workflowOutput` 1 (4,08 ms),
+`functionOutput` 2 (ort. 5,47 ms), hepsi hatasız. JSON'lar lokal vnext-schema `feature/declarative-phase-c2` ile ajv'den geçti.
