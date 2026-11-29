@@ -429,8 +429,25 @@ Kalıcı kayıt (cross-domain, parent `6e02fcb7-…`, child `122bfcf6-…`):
 **Kapsam:** yaygın durum (child Busy olmayan bir state'te dinlenir) etkilenmez, çünkü start hop'unun Busy → Active
 geçişi bildirimi relay ile domain sınırının ötesine taşır (2026-11-28 probu). Açık yalnızca child'ın ilk dinlenme
 noktası Busy olduğunda vardır: Busy alt tipli başlangıç state'i ya da park edilmiş bir zincir. Bu durumda parent'ın
-projeksiyonu, child'ın bir sonraki hareketine kadar bayat kalır. Test, runtime düzeltilene kadar **beklenen
-kırmızıdır**.
+projeksiyonu, child'ın bir sonraki hareketine kadar bayat kalır.
+
+### 2026-11-29 koşusu — düzeltmeyle yeşil
+
+Runtime düzeltmesi (vnext `perf/subflow-cost-12-start-response-substate`): runtime'ın child start yanıtı
+(`sub/instances/start`) child'ın son bildirimini (`subState`) taşır. Parent bu bildirimi, yalnızca oluşturma
+bildirimiyse (`NotificationSeq == 1`) ve child'ın domain'i aynı runtime'da barınmıyorsa, `SubflowStateService`
+üzerinden uygular. Lab imajları `cost-12`, provider `dapr`.
+
+| Test | Sonuç | Parent `effectiveState` | Korelasyon |
+|---|---|---|---|
+| N1-01 aynı domain | ✅ | `held` | `held` / 1 |
+| N1-02 cross-domain | ✅ (2 sn) | `held` | `held` / 1 |
+
+Aynı lab'da `CrossDomainLab` + `HumanTaskChain` + subflow suite'leri: 142/13/8. 13 kırmızının hepsi bilinen ortam
+sorunu, sub-state yoluyla ilgisi yok:
+- `FileOffload*` (6): lab sidecar'ında `vnext-blob-local` yok.
+- `FuturePay` (2): MockLab'a "Connection refused".
+- `ErrorBoundaryLab.SubFlowFaultChainTests` (5): MockLab'ın HTTP 400 mock'larına ulaşılamıyor.
 
 ## Başarı kriteri / bilinen kısıtlar
 
