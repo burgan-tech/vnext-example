@@ -1,0 +1,141 @@
+{
+  "key": "role-matrix-items-master",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "role-matrix-lab",
+    "master",
+    "schema",
+    "array-items",
+    "x-roles"
+  ],
+  "attributes": {
+    "type": "master",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:role-matrix-items-master",
+      "title": "Role Matrix Lab — Array Items (x-roles)",
+      "description": "vnext#1261 PR-A fixture: x-roles declared on properties INSIDE an array's items, at depth 1 (documents[].addedBy), depth 2 (documents[].pages[].reviewer) and inside an array of arrays (grid[][].secret). A field inside array items is protected on EVERY element; arrays add no index to the rule key (documents.addedBy). Open schema (no additionalProperties: false), like role-matrix-master.",
+      "type": "object",
+      "properties": {
+        "caseRef": {
+          "type": "string",
+          "description": "Unguarded control field: its presence proves the read succeeded and only guarded fields were pruned."
+        },
+        "rootNote": {
+          "type": "string",
+          "description": "Root-level x-roles ALLOW (auditor only). Control: pruned on the current runtime too.",
+          "x-roles": [
+            {
+              "role": "morph-idm.auditor",
+              "grant": "allow"
+            }
+          ]
+        },
+        "documents": {
+          "type": "array",
+          "description": "Unguarded array of objects whose items carry guarded properties.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Unguarded item field."
+              },
+              "addedBy": {
+                "type": "string",
+                "description": "Item-level x-roles ALLOW (approver, auditor): hidden in every element for anyone else.",
+                "x-roles": [
+                  {
+                    "role": "morph-idm.approver",
+                    "grant": "allow"
+                  },
+                  {
+                    "role": "morph-idm.auditor",
+                    "grant": "allow"
+                  }
+                ]
+              },
+              "pages": {
+                "type": "array",
+                "description": "Nested array inside the items (depth 2).",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "description": "Unguarded nested item field."
+                    },
+                    "reviewer": {
+                      "type": "string",
+                      "description": "Depth-2 item-level x-roles ALLOW (auditor only).",
+                      "x-roles": [
+                        {
+                          "role": "morph-idm.auditor",
+                          "grant": "allow"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "grid": {
+          "type": "array",
+          "description": "Array of arrays of objects: the guarded field sits two array levels down with no property between them.",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cell": {
+                  "type": "string",
+                  "description": "Unguarded cell field."
+                },
+                "secret": {
+                  "type": "string",
+                  "description": "x-roles ALLOW (auditor only) inside an array of arrays.",
+                  "x-roles": [
+                    {
+                      "role": "morph-idm.auditor",
+                      "grant": "allow"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "labels": {
+          "type": "array",
+          "description": "Unguarded array of strings: served verbatim; editing it never trips the write guard.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mirroredDocuments": {
+          "type": "array",
+          "description": "Unguarded copy of documents as the mirror transition's GetInstanceData task was served (read as its caller).",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "labels": [
+      {
+        "label": "Rol Matrisi Laboratuvarı (Dizi Elemanları)",
+        "language": "tr-TR"
+      },
+      {
+        "label": "Role Matrix Lab (Array Items)",
+        "language": "en-US"
+      }
+    ]
+  }
+}
