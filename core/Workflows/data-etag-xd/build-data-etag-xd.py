@@ -128,8 +128,85 @@ parent = {
 }
 
 
+def busy_child(key, domain):
+    """A SubFlow child born resting in a Busy-subtype initial state (N1 probe).
+
+    The start transition targets the initial state and the state parks the instance in Busy, so the
+    start hop has no Busy -> Active flip and its settlement publishes nothing: the creation-time
+    sub:state-changed (outbox, Inbox-delivered) is the parent's ONLY notification of `held`.
+    """
+    return {
+        "key": key,
+        "flow": "sys-flows",
+        "flowVersion": "1.0.0",
+        "domain": domain,
+        "version": VERSION,
+        "tags": ["cross-domain-lab", "data-etag-xd", "n1-busy-rest", domain, "child"],
+        "attributes": {
+            "type": "S",
+            "timeout": None,
+            "labels": label(f"N1 busy-rest child ({domain})"),
+            "functions": [],
+            "features": [],
+            "extensions": [],
+            "sharedTransitions": [],
+            "startTransition": {
+                "key": f"start-{key}", "target": "held", "triggerType": 0,
+                "versionStrategy": "Major", "labels": label("Start child"),
+            },
+            "states": [
+                state("held", "Held in Busy", 1, [manual("release", "released", "Release")], sub_type=5),
+                state("released", "Released", 3, sub_type=1),
+            ],
+        },
+    }
+
+
+def busy_parent(key, child_key, child_domain):
+    return {
+        "key": key,
+        "flow": "sys-flows",
+        "flowVersion": "1.0.0",
+        "domain": "core",
+        "version": VERSION,
+        "tags": ["cross-domain-lab", "data-etag-xd", "n1-busy-rest", "parent"],
+        "attributes": {
+            "type": "F",
+            "timeout": None,
+            "labels": label(f"N1 busy-rest parent (child in {child_domain})"),
+            "functions": [],
+            "features": [],
+            "extensions": [],
+            "sharedTransitions": [],
+            "startTransition": {
+                "key": f"start-{key}", "target": "begin", "triggerType": 0,
+                "versionStrategy": "Major", "labels": label("Start parent"),
+            },
+            "states": [
+                state("begin", "Begin", 1, [{
+                    "key": "to-wait-child", "target": "wait-child", "triggerType": 1, "triggerKind": 10,
+                    "versionStrategy": "Minor", "labels": label("Enter the SubFlow state"), "onExecutionTasks": [],
+                }]),
+                state("wait-child", "Waits on the busy-rest child", 4, sub_flow={
+                    "type": "S",
+                    "process": ref(child_key, child_domain, "sys-flows"),
+                    "mapping": code(ROOT, "DeXdSubFlowMapping.csx"),
+                }),
+                state("parent-done", "Done", 3, sub_type=1),
+            ],
+        },
+    }
+
+
 def write(path, component):
     path.write_text(json.dumps(component, indent=2, ensure_ascii=False) + "\n")
+
+
+# N1: same-domain twin (core -> core) and the cross-domain case (core -> partner).
+write(PARTNER_WF / "de-xd-busy-child.json", busy_child("de-xd-busy-child", "partner"))
+write(ROOT / "de-busy-child.json", busy_child("de-busy-child", "core"))
+write(ROOT / "de-xd-busy-parent.json", busy_parent("de-xd-busy-parent", "de-xd-busy-child", "partner"))
+write(ROOT / "de-busy-parent.json", busy_parent("de-busy-parent", "de-busy-child", "core"))
 
 
 write(PARTNER_EXT / "de-xd-otp-input.json", extension)
