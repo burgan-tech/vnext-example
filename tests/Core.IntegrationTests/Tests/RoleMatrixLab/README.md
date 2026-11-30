@@ -86,6 +86,42 @@ tanımayan runtime onu sıradan rol-bağlı yaprak sayar → deny-only set (c)'y
 test yine (a) ve (b) üzerinden kırmızıya döner. **Koşuldu 2026-11-10:** yeni sınıf 2/2, paket **106/106** (104 + 2; vnext#1196 @ `3042f401` lokal build, yalnız core, provider `default`); koşudaki 101 `role_matrix_lab` + 8 combinator instance'ının hepsi `A`. Postgres'te iki test instance'ının son `InstancesData` satırı iki değeri de açık taşıyor (`FlowVersion 1.0.2-pkg.1.0.0+core`, `CreatedBy u-role-matrix-starter`). Trace doğrulaması yapılmadı (openobserve/elasticsearch MCP erişilemezdi). Saklama psql ile:
 `SELECT "Data"->>'hiddenFromAll', "Data"->>'hiddenByWorkaround' FROM role_matrix_lab_combinators."InstancesData" WHERE "IsLatest" AND "Data" ? 'hiddenFromAll';`
 
+## 2026-11-30 — liste sorgularında korunan alanlar: groupBy / aggregate sızıntısı
+
+**Neden var.** Liste uç noktası (ve GetInstances task'i) grup anahtarlarını ve aggregate'leri (`count(field)`, `sum`,
+`avg`, `min`, `max`) saklanan HAM değerden hesaplayıp olduğu gibi dönüyordu; yalnız `encrypt` yolları reddediliyordu. Her
+okuma yüzeyinin maskelediği ya da budadığı bir alanı çağıran `groupBy` / `max` ile ham okuyordu — `EnforceMasterSchemaFiltering`
+ne derse desin (groupBy `x-filterOperators`'a bakmıyordu). Konsey: `2026-11-30-query-leak-protected-fields` (vnext).
+
+**Kural (düzeltme).** Çağıranın HER instance'ta okuyamadığı bir `x-roles` / `x-masking` yolunu — ya da onun atasını
+veya altındaki bir yolu — adlandıran filter, sort, grup anahtarı ve aggregate 400 `Validation:900010`. Bir liste birçok
+instance'a yayıldığı için yalnız statik rol (ya da `$Everyone`) grant'leri bir yolu sorguya açar; `$InstanceStarter`
+gibi instance'a bağlı grant herkes için kapatır. Hash yolları serbest (herkes özeti okur); maske muafiyeti statik
+allow grant'iyle sayılır.
+
+| Test (`SchemaFieldListQueryTests`, akış `role-matrix-lab`) | Beklenen |
+|---|---|
+| `GroupingByAMaskedField_IsRefused_ForEveryCaller` | `maskedForAll` (muafiyetsiz maske) groupBy → viewer ve auditor 400 |
+| `AnAggregateOfAMaskedField_GroupedById_IsRefused_UnlessTheCallerIsExempt` | `id` ile gruplu `max(maskedExceptAuditor)` → viewer 400; muaf auditor 200, `12345678901` |
+| `GroupingByTheParentOfAMaskedField_IsRefused` | `customer` (içinde maskeli `tckn`) groupBy → viewer 400 |
+| `GroupingByAnXRolesField_IsRefusedForAViewer_AndServedToTheAllowedAuditor` | `riskScore` (allow auditor) → viewer 400; auditor 200, `72` |
+| `AnInstanceBoundGrant_ClosesTheFieldToQueries_EvenForTheStarter` | `ownerNote` (allow `$InstanceStarter`) → başlatan bile 400 |
+| `AHashedField_AndAnUnguardedField_StillGroup` | `hashedCustomerNo` → 200, `HASHED:` özeti; `caseRef` → 200 (aşırı ret yok) |
+
+Her sorgu testin kendi instance'ına `id` filtresiyle daraltılır. Lokal core `EnforceMasterSchemaFiltering=true` ile
+koşar (host appsettings): bu alanlarda filter/sort zaten reddediliyordu (maskeli alan `x-filterOperators` bildiremez);
+filter/sort oracle'ı (`startsWith`, `gt`/`lt`) ayar kapalıyken unit testlerle pinlenir (vnext `ProtectedPathQueryRefusalTests`).
+
+**Koşuldu 2026-11-30** (lokal core, vnext `group-by-and-aggregate-leak`, commit'siz ağaç, base `72263458`):
+- Master (`72263458`, düzeltmenin `src`'si stash'li): RoleMatrixLab + RowSecurityLab **279/300** (16 atlandı) — yeni sınıfın
+  6 testinden **5'i kırmızı**, sızıntı yeniden üretildi: viewer `groupBy maskedForAll` → grup adı ham IBAN
+  `TR330006100519786457841326`; viewer `max(maskedExceptAuditor)` → `12345678901`; viewer `groupBy riskScore` → `72`;
+  viewer `groupBy customer` → nesnenin tüm JSON'u (ham `tckn`, e-posta, `address.line1`). Yeşil kalan: hash/korumasız ikiz.
+- Düzeltme: RoleMatrixLab + RowSecurityLab **284/284** (16 atlandı; satır güvenliği predicate'leri etkilenmedi); tam
+  paket **825 geçti / 1 kırmızı / 132 atlandı** — tek kırmızı `InstanceIdFilterLab` `NotAGuid` (lokal DB artefaktı, bu
+  değişiklikle ilgisiz). OpenObserve (HTTP API; MCP bağlı değildi): liste uç noktası 311 çağrı ort. 3,03 / p95 6,3 /
+  maks 76 ms, hata span'ı 0.
+
 ## 2026-11-20 — transition geçmişi: body filtresi ve header listeleri (vnext#1260)
 
 `GET .../instances/{id}/transitions` her satırın request body'sini kaydedildiği gibi (düz metin) saklar; #1260'a kadar
