@@ -1,0 +1,97 @@
+{
+  "key": "role-matrix-items-encrypt-master",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "role-matrix-lab",
+    "master",
+    "schema",
+    "array-items",
+    "x-encryption"
+  ],
+  "attributes": {
+    "type": "master",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:role-matrix-items-encrypt-master",
+      "title": "Role Matrix Lab — Array Items (x-encryption)",
+      "description": "vnext#1261 fixture: x-encryption declared on properties INSIDE an array's items (ids[].ssn encrypt, ids[].ref hash) and on scalar items (codes[] encrypt). Every element's value is stored as its own token (encrypt) or digest (hash, applied on write); the auditor (encrypt allow-list) reads every element in clear, everyone else reads each element's own stored token. Refused at publish by runtimes before the fix.",
+      "type": "object",
+      "properties": {
+        "caseRef": {
+          "type": "string",
+          "description": "Unguarded control field."
+        },
+        "ids": {
+          "type": "array",
+          "description": "Unguarded array of objects whose items carry encrypted / hashed properties.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "Unguarded item field."
+              },
+              "ssn": {
+                "type": "string",
+                "description": "Item-level encrypt with an allow-only exemption for the auditor: one token per element, distinct even for equal plaintexts.",
+                "x-encryption": {
+                  "type": "encrypt",
+                  "roles": [
+                    {
+                      "role": "morph-idm.auditor",
+                      "grant": "allow"
+                    }
+                  ]
+                }
+              },
+              "ref": {
+                "type": "string",
+                "description": "Item-level hash (applied on write, no exemption): every caller reads the digest.",
+                "x-encryption": {
+                  "type": "hash"
+                }
+              }
+            }
+          }
+        },
+        "codes": {
+          "type": "array",
+          "description": "Scalar items carrying encrypt (rule key = the array's own path), auditor exempt.",
+          "items": {
+            "type": "string",
+            "x-encryption": {
+              "type": "encrypt",
+              "roles": [
+                {
+                  "role": "morph-idm.auditor",
+                  "grant": "allow"
+                }
+              ]
+            }
+          }
+        },
+        "mirroredIds": {
+          "type": "array",
+          "description": "What the mirror transition's GetInstanceData task was served per ids element, recorded with markers ('<token>', '<digest>') instead of reserved values.",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "labels": [
+      {
+        "label": "Rol Matrisi Laboratuvarı (Dizi Elemanları, Şifreleme)",
+        "language": "tr-TR"
+      },
+      {
+        "label": "Role Matrix Lab (Array Items, Encryption)",
+        "language": "en-US"
+      }
+    ]
+  }
+}

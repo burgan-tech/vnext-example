@@ -9,6 +9,9 @@ Uretilenler:
   core/Workflows/role-matrix-lab/src/*.csx            (sayac mapping'leri; elle yazilanlar korunur)
   core/Functions/role-matrix-lab/role-matrix-summary.json
   core/Workflows/role-matrix-lab/role-matrix-lab-combinators.json   (2026-10-03, combinator'lar)
+  core/Workflows/role-matrix-lab/role-matrix-items.json             (2026-11-30, vnext#1261: items altinda x-roles)
+  core/Workflows/role-matrix-lab/role-matrix-items-mask.json        (2026-11-30, vnext#1261: items altinda x-masking)
+  core/Workflows/role-matrix-lab/role-matrix-items-encrypt.json     (2026-11-30, vnext#1261: items altinda x-encryption)
 
 Bu akis TEK BIR SEYI olcer: yetkilendirme yuzeylerinin birbiriyle tutarli olup olmadigini.
 Davranissal bir pipeline testi degil — her state, her transition ve her alan, farkli bir
@@ -93,6 +96,20 @@ CORPORATE_OPS = "morph-idm.corporate-ops"
 #        `hiddenByWorkaround` (deny + allow $InstanceStarter); yalniz referans surumu degisti.
 COMBINATOR_WORKFLOW_VERSION = "1.0.2"
 COMBINATOR_SCHEMA = {"key": "role-matrix-combinator-master", "domain": "core", "version": "1.0.2", "flow": "sys-schemas"}
+
+# Dizi elemanlari icindeki alan korumasi (2026-11-30, vnext#1261 PR-A): iki AYRI akis, ana akisa dokunulmaz.
+#   role-matrix-items       + role-matrix-items-master       — items altinda x-roles (master'da publish olur, sizar)
+#   role-matrix-items-mask  + role-matrix-items-mask-master  — items altinda x-masking (master'da publish REDDEDILIR)
+ITEMS_WORKFLOW_VERSION = "1.0.0"
+ITEMS_SCHEMA = {"key": "role-matrix-items-master", "domain": "core", "version": "1.0.0", "flow": "sys-schemas"}
+ITEMS_READ_TASK = {"key": "role-matrix-items-read-task", "domain": "core", "version": "1.0.0", "flow": "sys-tasks"}
+ITEMS_MASK_WORKFLOW_VERSION = "1.0.0"
+ITEMS_MASK_SCHEMA = {"key": "role-matrix-items-mask-master", "domain": "core", "version": "1.0.0", "flow": "sys-schemas"}
+ITEMS_MASK_READ_TASK = {"key": "role-matrix-items-mask-read-task", "domain": "core", "version": "1.0.0", "flow": "sys-tasks"}
+#   role-matrix-items-encrypt + role-matrix-items-encrypt-master — items altinda x-encryption (encrypt + hash), eleman basina jeton/ozet
+ITEMS_ENCRYPT_WORKFLOW_VERSION = "1.0.0"
+ITEMS_ENCRYPT_SCHEMA = {"key": "role-matrix-items-encrypt-master", "domain": "core", "version": "1.0.0", "flow": "sys-schemas"}
+ITEMS_ENCRYPT_READ_TASK = {"key": "role-matrix-items-encrypt-read-task", "domain": "core", "version": "1.0.0", "flow": "sys-tasks"}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # .csx sablonlari — sayaclar. Elle yazilan mapping'ler (SeedCaseMapping, DecisionMapping)
@@ -197,7 +214,7 @@ def exec_task(mapping_file):
 
 
 def manual(key, target, labels, roles=None, tasks=None, schema=None,
-           view=None, available_in=None):
+           view=None, available_in=None, mapping=None):
     transition = {
         "key": key,
         "target": target,
@@ -206,6 +223,9 @@ def manual(key, target, labels, roles=None, tasks=None, schema=None,
         "labels": label(labels),
         "onExecutionTasks": tasks or [],
     }
+    # Transition seviyesi mapping (ITransitionMapping): ciktisi istek govdesinin YERINE yazilir. Task mapping'i degildir.
+    if mapping is not None:
+        transition["mapping"] = ref(mapping)
     if roles is not None:
         transition["roles"] = roles
     if schema is not None:
@@ -443,6 +463,158 @@ def build_combinator_workflow():
     }
 
 
+def build_items_workflow():
+    """
+    role-matrix-items — `x-roles` on properties INSIDE an array's `items` (vnext#1261 PR-A).
+
+      start-role-matrix-items  (task yok: start govdesi instance datasi olur — documents, grid, labels, rootNote)
+        v
+      drafting (initial)   edit-documents   $self  mapping YOK  -> govde dogrudan merge edilir (yazma bekcisi yuzeyi)
+                           append-document  $self  transition mapping'i: govdenin newDocument'ini FILTRESIZ
+                                                    context.Instance.Data.documents'in sonuna ekler
+                           mirror           $self  GetInstanceData (header'siz = CAGIRANIN goruntusu) -> mirroredDocuments
+                           touch            $self  mapping YOK, sync yanit yuzeyi
+
+    Grant yok, queryRoles yok: gorunurluk yalniz master semadan (`role-matrix-items-master`) gelir.
+    """
+    states = [
+        state(
+            "drafting", 1, 0, "Drafting",
+            [
+                manual("edit-documents", "$self", "Edit Documents"),
+                manual("append-document", "$self", "Append Document",
+                       mapping="ItemsAppendDocumentMapping.csx"),
+                manual("mirror", "$self", "Mirror Documents (Get* as the caller)",
+                       tasks=[task("ItemsSelfReadMapping.csx", ITEMS_READ_TASK)]),
+                manual("touch", "$self", "Touch"),
+            ],
+        ),
+    ]
+
+    attributes = {
+        "type": "F",
+        "timeout": None,
+        "labels": label("Role Matrix Lab (Array Items)"),
+        "functions": [],
+        "features": [],
+        "extensions": [],
+        "schema": dict(ITEMS_SCHEMA),
+        "sharedTransitions": [],
+        "startTransition": manual("start-role-matrix-items", "drafting", "Start Role Matrix Items"),
+        "states": states,
+    }
+
+    return {
+        "key": "role-matrix-items",
+        "flow": "sys-flows",
+        "flowVersion": "1.0.0",
+        "domain": "core",
+        "version": ITEMS_WORKFLOW_VERSION,
+        "tags": ["integration-test", "role-matrix-lab", "authorization", "x-roles", "array-items"],
+        "attributes": attributes,
+    }
+
+
+def build_items_mask_workflow():
+    """
+    role-matrix-items-mask — `x-masking` on properties INSIDE an array's `items` (vnext#1261 PR-A).
+
+      start-role-matrix-items-mask  (ItemsMaskSeedMapping: cards + phones bir START TASK'IYLA yazilir)
+        v
+      drafting (initial)   edit-cards  $self  mapping YOK  -> yazma bekcisi yuzeyi
+                           mirror      $self  GetInstanceData (header'siz = cagiranin goruntusu) -> mirroredCards
+
+    Diziler tasarim geregi bir start task'iyle yazilir (her vakada ayni sabit degerler, kim baslatirsa baslatsin).
+    Yazma bekcisi start'ta CALISMAZ (saklanan veri yok, uzerine yazilacak bir sey yok); task bir gecici cozum degildir.
+    Bu akis master'da publish edilemez (x-masking items altinda).
+    """
+    states = [
+        state(
+            "drafting", 1, 0, "Drafting",
+            [
+                manual("edit-cards", "$self", "Edit Cards"),
+                manual("mirror", "$self", "Mirror Cards (Get* as the caller)",
+                       tasks=[task("ItemsMaskSelfReadMapping.csx", ITEMS_MASK_READ_TASK)]),
+            ],
+        ),
+    ]
+
+    attributes = {
+        "type": "F",
+        "timeout": None,
+        "labels": label("Role Matrix Lab (Array Items, Masking)"),
+        "functions": [],
+        "features": [],
+        "extensions": [],
+        "schema": dict(ITEMS_MASK_SCHEMA),
+        "sharedTransitions": [],
+        "startTransition": manual("start-role-matrix-items-mask", "drafting", "Start Role Matrix Items Mask",
+                                  tasks=[exec_task("ItemsMaskSeedMapping.csx")]),
+        "states": states,
+    }
+
+    return {
+        "key": "role-matrix-items-mask",
+        "flow": "sys-flows",
+        "flowVersion": "1.0.0",
+        "domain": "core",
+        "version": ITEMS_MASK_WORKFLOW_VERSION,
+        "tags": ["integration-test", "role-matrix-lab", "x-masking", "array-items"],
+        "attributes": attributes,
+    }
+
+
+def build_items_encrypt_workflow():
+    """
+    role-matrix-items-encrypt — `x-encryption` (encrypt + hash) on properties INSIDE an array's `items` (vnext#1261).
+
+      start-role-matrix-items-encrypt  (task yok: start govdesi — ids[] + codes[] duz metin; yazarken eleman basina
+                                        jeton / ozet olur. Bekci start'ta calismaz: saklanan veri yok)
+        v
+      drafting (initial)   edit-ids    $self  mapping YOK  -> govde dogrudan merge: okunan jeton/ozetler geri
+                                               gonderilebilir (yer degistirerek de), saklandigindan fazla kez degil
+                           drop-first  $self  transition mapping'i: SAKLANAN ids'in (jetonlar) ilk elemanini atar,
+                                               kalanini dondurur -> kaymis pozisyondaki jetonlar mapping'den kabul edilir
+                           mirror      $self  GetInstanceData (header'siz = cagiranin goruntusu) -> mirroredIds
+                                               (jeton baska alana yazilamaz: isaret "<token>" / "<digest>" kopyalanir)
+    """
+    states = [
+        state(
+            "drafting", 1, 0, "Drafting",
+            [
+                manual("edit-ids", "$self", "Edit Ids"),
+                manual("drop-first", "$self", "Drop First Id",
+                       mapping="ItemsDropFirstIdMapping.csx"),
+                manual("mirror", "$self", "Mirror Ids (Get* as the caller)",
+                       tasks=[task("ItemsEncryptSelfReadMapping.csx", ITEMS_ENCRYPT_READ_TASK)]),
+            ],
+        ),
+    ]
+
+    attributes = {
+        "type": "F",
+        "timeout": None,
+        "labels": label("Role Matrix Lab (Array Items, Encryption)"),
+        "functions": [],
+        "features": [],
+        "extensions": [],
+        "schema": dict(ITEMS_ENCRYPT_SCHEMA),
+        "sharedTransitions": [],
+        "startTransition": manual("start-role-matrix-items-encrypt", "drafting", "Start Role Matrix Items Encrypt"),
+        "states": states,
+    }
+
+    return {
+        "key": "role-matrix-items-encrypt",
+        "flow": "sys-flows",
+        "flowVersion": "1.0.0",
+        "domain": "core",
+        "version": ITEMS_ENCRYPT_WORKFLOW_VERSION,
+        "tags": ["integration-test", "role-matrix-lab", "x-encryption", "array-items"],
+        "attributes": attributes,
+    }
+
+
 def build_function():
     mapping_path = os.path.join(FUNCTION_DIR, "src", "RoleMatrixSummaryMapping.csx")
     return {
@@ -494,10 +666,28 @@ def main():
         json.dump(build_function(), fh, indent=2, ensure_ascii=False)
         fh.write("\n")
 
+    items_path = os.path.join(ROOT, "role-matrix-items.json")
+    with open(items_path, "w") as fh:
+        json.dump(build_items_workflow(), fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+    items_mask_path = os.path.join(ROOT, "role-matrix-items-mask.json")
+    with open(items_mask_path, "w") as fh:
+        json.dump(build_items_mask_workflow(), fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+    items_encrypt_path = os.path.join(ROOT, "role-matrix-items-encrypt.json")
+    with open(items_encrypt_path, "w") as fh:
+        json.dump(build_items_encrypt_workflow(), fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
     print("uretildi:")
     print("  " + os.path.relpath(workflow_path, REPO))
     print("  " + os.path.relpath(function_path, REPO))
     print("  " + os.path.relpath(combinator_path, REPO))
+    print("  " + os.path.relpath(items_path, REPO))
+    print("  " + os.path.relpath(items_mask_path, REPO))
+    print("  " + os.path.relpath(items_encrypt_path, REPO))
     for name in counters:
         print("  core/Workflows/role-matrix-lab/src/" + name)
 

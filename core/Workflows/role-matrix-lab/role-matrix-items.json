@@ -1,0 +1,137 @@
+{
+  "key": "role-matrix-items",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "role-matrix-lab",
+    "authorization",
+    "x-roles",
+    "array-items"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "Role Matrix Lab (Array Items)"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "schema": {
+      "key": "role-matrix-items-master",
+      "domain": "core",
+      "version": "1.0.0",
+      "flow": "sys-schemas"
+    },
+    "sharedTransitions": [],
+    "startTransition": {
+      "key": "start-role-matrix-items",
+      "target": "drafting",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start Role Matrix Items"
+        }
+      ],
+      "onExecutionTasks": []
+    },
+    "states": [
+      {
+        "key": "drafting",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Drafting"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "edit-documents",
+            "target": "$self",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Edit Documents"
+              }
+            ],
+            "onExecutionTasks": []
+          },
+          {
+            "key": "append-document",
+            "target": "$self",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Append Document"
+              }
+            ],
+            "onExecutionTasks": [],
+            "mapping": {
+              "location": "./src/ItemsAppendDocumentMapping.csx",
+              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyByb2xlLW1hdHJpeC1pdGVtcywgPGM+YXBwZW5kLWRvY3VtZW50PC9jPiB0cmFuc2l0aW9uIG1hcHBpbmcgKHZuZXh0IzEyNjEpOiBhcHBlbmRzIHRoZSByZXF1ZXN0J3MgPGM+bmV3RG9jdW1lbnQ8L2M+IHRvCi8vLyB0aGUgU1RPUkVEIDxjPmRvY3VtZW50czwvYz4gYXJyYXkgYW5kIHJldHVybnMgdGhlIHdob2xlIGFycmF5LgovLy8gPHBhcmE+Ci8vLyBBIHRyYW5zaXRpb24gbWFwcGluZyByZWFkcyA8Yz5jb250ZXh0Lkluc3RhbmNlLkRhdGE8L2M+IHVuZmlsdGVyZWQg4oCUIGV2ZXJ5IGVsZW1lbnQgc3RpbGwgY2FycmllcyB0aGUgZmllbGRzIHRoZSBjYWxsZXIKLy8vIGNhbm5vdCBzZWUgKDxjPmFkZGVkQnk8L2M+LCA8Yz5wYWdlc1tdLnJldmlld2VyPC9jPikg4oCUIHNvIHdyaXRpbmcgdGhlIGZ1bGwgYXJyYXkgYmFjayBsb3NlcyBub3RoaW5nLCB3aG9ldmVyIGRyaXZlcyBpdC4KLy8vIFRoYXQgaXMgd2h5IHRoZSB3cml0ZSBndWFyZCAoYSBkaXJlY3QgY2xpZW50IG1lcmdlIG9mIGFuIGFycmF5IGFib3ZlIGEgaGlkZGVuIGl0ZW0gcGF0aCDihpIgNDAwKSBkb2VzIG5vdCBhcHBseSB0byBhCi8vLyBtYXBwZWQgdHJhbnNpdGlvbjogdGhlIG1hcHBpbmcncyBvdXRwdXQsIG5vdCB0aGUgY2FsbGVyJ3MgYm9keSwgaXMgd2hhdCBnZXRzIHdyaXR0ZW4uCi8vLyA8L3BhcmE+Ci8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBJdGVtc0FwcGVuZERvY3VtZW50TWFwcGluZyA6IFNjcmlwdEJhc2UsIElUcmFuc2l0aW9uTWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxkeW5hbWljPiBIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICAvLyBTdGF0aWNhbGx5IHR5cGVkIG9uIHB1cnBvc2U6IERhdGEgYW5kIEJvZHkgYXJlIGR5bmFtaWMsIGFuZCBhIGR5bmFtaWMgY2FsbCBzaXRlIGhlcmUgd291bGQgYnV5IG5vdGhpbmcuCiAgICAgICAgb2JqZWN0PyBkYXRhID0gY29udGV4dC5JbnN0YW5jZT8uRGF0YTsKICAgICAgICBvYmplY3Q/IGJvZHkgPSBjb250ZXh0LkJvZHk7CgogICAgICAgIHZhciBkb2N1bWVudHMgPSBuZXcgTGlzdDxvYmplY3Q+KCk7CiAgICAgICAgaWYgKEdldChkYXRhLCAiZG9jdW1lbnRzIikgaXMgSUVudW1lcmFibGU8b2JqZWN0PiBzdG9yZWQpCiAgICAgICAgewogICAgICAgICAgICBmb3JlYWNoICh2YXIgZWxlbWVudCBpbiBzdG9yZWQpCiAgICAgICAgICAgICAgICBkb2N1bWVudHMuQWRkKGVsZW1lbnQpOwogICAgICAgIH0KCiAgICAgICAgb2JqZWN0PyBhcHBlbmRlZCA9IEdldChib2R5LCAibmV3RG9jdW1lbnQiKTsKICAgICAgICBpZiAoYXBwZW5kZWQgIT0gbnVsbCkKICAgICAgICAgICAgZG9jdW1lbnRzLkFkZChhcHBlbmRlZCk7CgogICAgICAgIGR5bmFtaWMgcmVzdWx0ID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICB2YXIgdGFyZ2V0ID0gKElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PilyZXN1bHQ7CiAgICAgICAgdGFyZ2V0WyJkb2N1bWVudHMiXSA9IGRvY3VtZW50czsKCiAgICAgICAgTG9nSW5mb3JtYXRpb24oJCJJdGVtc0FwcGVuZERvY3VtZW50TWFwcGluZzogZG9jdW1lbnRzIG5vdyB7ZG9jdW1lbnRzLkNvdW50fSAoYXBwZW5kZWQ9eyhhcHBlbmRlZCAhPSBudWxsKX0pIik7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdDxkeW5hbWljPihyZXN1bHQpOwogICAgfQoKICAgIHByaXZhdGUgc3RhdGljIG9iamVjdD8gR2V0KG9iamVjdD8gbm9kZSwgc3RyaW5nIG5hbWUpCiAgICB7CiAgICAgICAgaWYgKG5vZGUgaXMgSURpY3Rpb25hcnk8c3RyaW5nLCBvYmplY3Q+IGRpY3QpCiAgICAgICAgICAgIGZvcmVhY2ggKHZhciBrdiBpbiBkaWN0KQogICAgICAgICAgICAgICAgaWYgKHN0cmluZy5FcXVhbHMoa3YuS2V5LCBuYW1lLCBTdHJpbmdDb21wYXJpc29uLk9yZGluYWxJZ25vcmVDYXNlKSkgcmV0dXJuIGt2LlZhbHVlOwogICAgICAgIHJldHVybiBudWxsOwogICAgfQp9Cg=="
+            }
+          },
+          {
+            "key": "mirror",
+            "target": "$self",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Mirror Documents (Get* as the caller)"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "role-matrix-items-read-task",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/ItemsSelfReadMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLlRocmVhZGluZy5UYXNrczsKdXNpbmcgQkJULldvcmtmbG93LkRlZmluaXRpb25zOwp1c2luZyBCQlQuV29ya2Zsb3cuU2NyaXB0aW5nOwoKLy8vIDxzdW1tYXJ5PgovLy8gcm9sZS1tYXRyaXgtaXRlbXMsIDxjPm1pcnJvcjwvYz4gdHJhbnNpdGlvbiAodm5leHQjMTI2MSk6IGEgR2V0SW5zdGFuY2VEYXRhICh0eXBlIDEzKSB0YXNrIHJlYWRzIFRISVMgaW5zdGFuY2UgV0lUSE9VVAovLy8gdGFzayBoZWFkZXJzIGFuZCBjb3BpZXMgdGhlIDxjPmRvY3VtZW50czwvYz4gYXJyYXkgaXQgd2FzIHNlcnZlZCBpbnRvIHRoZSB1bmd1YXJkZWQgPGM+bWlycm9yZWREb2N1bWVudHM8L2M+LgovLy8gPHBhcmE+Ci8vLyBTYW1lIHBhdHRlcm4gYXMgcm9sZS1tYXRyaXgtbGFiJ3MgPGM+bWlycm9yLXNlbGY8L2M+ICg8Yz5TZWxmUmVhZE1hcHBpbmcuY3N4PC9jPik6IGEgdHJpZ2dlciB0YXNrIGNhcnJpZXMgaXRzIGNhbGxlcidzCi8vLyBjcmVkZW50aWFsIChzdWIsIGFjdF9zdWIsIHBvc2l0aW9uLCBjbGllbnRfaWQsIHJvbGUpIHdoZXJldmVyIGl0cyBvd24gbWFwcGluZyBzZXRzIG5vbmUuIFRoaXMgbWFwcGluZyBzZXRzIG5vbmUsIHNvIHRoZQovLy8gcmVhZCBpcyB0aGUgdHJhbnNpdGlvbiBjYWxsZXInczogZHJpdmVuIGJ5IGEgdmlld2VyLCB0aGUgY29waWVkIGVsZW1lbnRzIG11c3QgbGFjayA8Yz5hZGRlZEJ5PC9jPiBhbmQKLy8vIDxjPnBhZ2VzW10ucmV2aWV3ZXI8L2M+OyBkcml2ZW4gYnkgdGhlIGF1ZGl0b3IsIHRoZXkgY2FycnkgYm90aC4gUmVhZGluZyA8Yz5taXJyb3JlZERvY3VtZW50czwvYz4gYWZ0ZXJ3YXJkcyBhcyB0aGUKLy8vIGF1ZGl0b3IgKHdobyBzZWVzIGV2ZXJ5dGhpbmcpIHNob3dzIGV4YWN0bHkgd2hhdCB0aGUgdGFzayB3YXMgc2VydmVkLgovLy8gPC9wYXJhPgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgSXRlbXNTZWxmUmVhZE1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJTWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gSW5wdXRIYW5kbGVyKFdvcmtmbG93VGFzayB0YXNrLCBTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgdmFyIGdldCA9IHRhc2sgYXMgR2V0SW5zdGFuY2VEYXRhVGFzayA/PyB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigiVGFzayBtdXN0IGJlIGEgR2V0SW5zdGFuY2VEYXRhVGFzayIpOwogICAgICAgIGdldC5TZXRJbnN0YW5jZShjb250ZXh0Lkluc3RhbmNlLklkLlRvU3RyaW5nKCkpOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICAvLyBCb2R5ID0geyBpc1N1Y2Nlc3MsIGRhdGE6IDxHZXRJbnN0YW5jZURhdGFPdXRwdXQgeyBkYXRhLCBleHRlbnNpb25zLCAuLi4gfT4sIC4uLiB9CiAgICAgICAgb2JqZWN0PyBib2R5ID0gY29udGV4dC5Cb2R5OwogICAgICAgIHZhciBkdG8gPSBHZXQoYm9keSwgImRhdGEiKSA/PyBib2R5OwogICAgICAgIHZhciBkYXRhID0gR2V0KGR0bywgImRhdGEiKSA/PyBkdG87CgogICAgICAgIHZhciBkb2N1bWVudHMgPSBHZXQoZGF0YSwgImRvY3VtZW50cyIpOwogICAgICAgIExvZ0luZm9ybWF0aW9uKCQiSXRlbXNTZWxmUmVhZE1hcHBpbmc6IGRvY3VtZW50cyB7KGRvY3VtZW50cyA9PSBudWxsID8gIjxhYnNlbnQ+IiA6ICJjb3BpZWQiKX0iKTsKCiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UKICAgICAgICB7CiAgICAgICAgICAgIERhdGEgPSBuZXcKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgbWlycm9yZWREb2N1bWVudHMgPSBkb2N1bWVudHMgPz8gbmV3IExpc3Q8b2JqZWN0PigpCiAgICAgICAgICAgIH0KICAgICAgICB9KTsKICAgIH0KCiAgICBwcml2YXRlIHN0YXRpYyBvYmplY3Q/IEdldChvYmplY3Q/IG5vZGUsIHN0cmluZyBuYW1lKQogICAgewogICAgICAgIGlmIChub2RlIGlzIElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PiBkaWN0KQogICAgICAgICAgICBmb3JlYWNoICh2YXIga3YgaW4gZGljdCkKICAgICAgICAgICAgICAgIGlmIChzdHJpbmcuRXF1YWxzKGt2LktleSwgbmFtZSwgU3RyaW5nQ29tcGFyaXNvbi5PcmRpbmFsSWdub3JlQ2FzZSkpIHJldHVybiBrdi5WYWx1ZTsKICAgICAgICByZXR1cm4gbnVsbDsKICAgIH0KfQo="
+                }
+              }
+            ]
+          },
+          {
+            "key": "touch",
+            "target": "$self",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Touch"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      }
+    ]
+  }
+}

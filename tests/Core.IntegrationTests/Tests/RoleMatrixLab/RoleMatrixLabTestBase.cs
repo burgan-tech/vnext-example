@@ -78,11 +78,13 @@ public abstract class RoleMatrixLabTestBase : WorkflowTestBase
     /// <summary>
     /// Calls a built-in or custom instance function and returns the status alongside the parsed
     /// body. A non-2xx answer yields <c>default</c> for the body — check the status first.
+    /// <paramref name="workflow"/> defaults to <c>role-matrix-lab</c>; the lab's sibling flows pass their own key.
     /// </summary>
     protected async Task<(HttpStatusCode Status, JsonElement Body)> CallInstanceFunctionAsync(
-        string instanceId, string function, string? roles, string? query = null, string? actSub = null)
+        string instanceId, string function, string? roles, string? query = null, string? actSub = null,
+        string? workflow = null)
     {
-        var url = $"api/v1/core/workflows/{Workflow}/instances/{instanceId}/functions/{function}"
+        var url = $"api/v1/core/workflows/{workflow ?? Workflow}/instances/{instanceId}/functions/{function}"
                   + (query is null ? "" : "?" + query);
 
         var (status, body) = await SendRawAsync(HttpMethod.Get, url, headers: HeadersFor(roles, actSub));
@@ -196,9 +198,9 @@ public abstract class RoleMatrixLabTestBase : WorkflowTestBase
     /// endpoint instead, so it is not interchangeable here.
     /// </summary>
     protected async Task<(HttpStatusCode Status, JsonElement Attributes)> GetDataAttributesAsync(
-        string instanceId, string? roles)
+        string instanceId, string? roles, string? workflow = null)
     {
-        var (status, body) = await CallInstanceFunctionAsync(instanceId, "data", roles);
+        var (status, body) = await CallInstanceFunctionAsync(instanceId, "data", roles, workflow: workflow);
         if (status != HttpStatusCode.OK) return (status, default);
 
         // The data function answers an envelope: { "data": { …attributes… }, "eTag", "entityEtag",

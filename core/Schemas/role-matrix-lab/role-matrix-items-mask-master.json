@@ -1,0 +1,109 @@
+{
+  "key": "role-matrix-items-mask-master",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "role-matrix-lab",
+    "master",
+    "schema",
+    "array-items",
+    "x-masking"
+  ],
+  "attributes": {
+    "type": "master",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:role-matrix-items-mask-master",
+      "title": "Role Matrix Lab — Array Items (x-masking)",
+      "description": "vnext#1261 PR-A fixture: x-masking declared on properties INSIDE an array's items (cards[].pan, cards[].history[].ref) and on scalar items (phones[]). Refused at publish by runtimes before the fix (x-masking under items fails closed there).",
+      "type": "object",
+      "properties": {
+        "caseRef": {
+          "type": "string",
+          "description": "Unguarded control field."
+        },
+        "cards": {
+          "type": "array",
+          "description": "Unguarded array of objects whose items carry masked properties.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "holder": {
+                "type": "string",
+                "description": "Unguarded item field."
+              },
+              "pan": {
+                "type": "string",
+                "description": "Item-level mask keepLast 4 with an allow-only exemption for the auditor.",
+                "x-masking": {
+                  "operator": "mask",
+                  "params": {
+                    "keepLast": 4
+                  },
+                  "roles": [
+                    {
+                      "role": "morph-idm.auditor",
+                      "grant": "allow"
+                    }
+                  ]
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Nested array inside the items (depth 2).",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "description": "Depth-2 replace with '***', no exemption: masked for every caller, the auditor included.",
+                      "x-masking": {
+                        "operator": "replace",
+                        "params": {
+                          "value": "***"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "phones": {
+          "type": "array",
+          "description": "Scalar items carrying the mask (rule key = the array's own path): keepFirst 2, no exemption.",
+          "items": {
+            "type": "string",
+            "x-masking": {
+              "operator": "mask",
+              "params": {
+                "keepFirst": 2
+              }
+            }
+          }
+        },
+        "mirroredCards": {
+          "type": "array",
+          "description": "Unguarded copy of cards as the mirror transition's GetInstanceData task was served (read as its caller).",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "labels": [
+      {
+        "label": "Rol Matrisi Laboratuvarı (Dizi Elemanları, Maskeleme)",
+        "language": "tr-TR"
+      },
+      {
+        "label": "Role Matrix Lab (Array Items, Masking)",
+        "language": "en-US"
+      }
+    ]
+  }
+}

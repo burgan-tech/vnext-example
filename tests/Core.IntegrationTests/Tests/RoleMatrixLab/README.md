@@ -86,6 +86,150 @@ tanımayan runtime onu sıradan rol-bağlı yaprak sayar → deny-only set (c)'y
 test yine (a) ve (b) üzerinden kırmızıya döner. **Koşuldu 2026-11-10:** yeni sınıf 2/2, paket **106/106** (104 + 2; vnext#1196 @ `3042f401` lokal build, yalnız core, provider `default`); koşudaki 101 `role_matrix_lab` + 8 combinator instance'ının hepsi `A`. Postgres'te iki test instance'ının son `InstancesData` satırı iki değeri de açık taşıyor (`FlowVersion 1.0.2-pkg.1.0.0+core`, `CreatedBy u-role-matrix-starter`). Trace doğrulaması yapılmadı (openobserve/elasticsearch MCP erişilemezdi). Saklama psql ile:
 `SELECT "Data"->>'hiddenFromAll', "Data"->>'hiddenByWorkaround' FROM role_matrix_lab_combinators."InstancesData" WHERE "IsLatest" AND "Data" ? 'hiddenFromAll';`
 
+## 2026-11-30 — dizi elemanlarında alan koruması: `items` altında `x-roles` / `x-masking` / `x-encryption` (vnext#1261)
+
+**Neden var.** burgan-tech/vnext#1261 (P1), kaynağı burgan-tech/vnext-client-sdk-core#106: master şemada
+`documents.items.properties.addedBy` üzerine konan `x-roles`, yetkisi olmayan `tts-branch-user`'a da servis ediliyordu
+(0.0.97 ve 0.0.104'te ölçüldü). Kök neden: şema ayrıştırıcısı `items`'a hiç inmiyor — `items` altındaki `x-roles`
+**sessizce açık** kalıyor (publish'te doğrulanmıyor bile), `x-masking` / `x-encryption` ise `items` altında publish'te
+reddediliyor (kapalı). Konsey kararı: vnext `docs/agent-council/sessions/README.md`, oturum
+`2026-11-30-array-item-field-protection`. Bakımcı kararı (2026-11-30): düzeltme **tek PR** ve **kırıcı değil** — okuma
+tarafı, yazma bekçisi ve dizide `x-encryption` birlikte gelir; runtime'ın hiç okumadığı yerdeki `x-roles` reddedilmez,
+publish olur ve yalnız bir uyarı loglanır.
+
+**Kural (düzeltmeden sonra).** Dizi elemanının içindeki bir alan **her elemanda** korunur; dizi kural anahtarına indis
+eklemez (`documents.addedBy`; skaler eleman → dizinin kendi yolu, `phones`). Eleman düşürülmez, sıra ve sayı değişmez.
+Her okuma yüzeyi aynı planı uygular: data function, instance GET, liste, senkron yanıt, Get* task'leri, geçmiş.
+**Yazma bekçisi:** doğrudan client merge'ünde (manual, transition mapping'i yok, instance var) gövde, çağırana gizli ya da
+maskeli bir eleman yolunun üstündeki diziyi taşıyorsa — içeriği ne olursa olsun, boş dizi dahil — kabulden önce
+**400 `Instance:100056`**. Gerekçe: diziler merge'de **bütün olarak** değişir; kabul etmek gizli alanı her elemandan
+silerdi (ya da maskeyi saklardı). Mapping'li transition kapsam dışıdır (mapping filtresiz veriyi okur, kaybetmez).
+**Dizide şifreleme:** eleman alanındaki `x-encryption` (`encrypt` ve `hash`) her elemana ayrı uygulanır — her değer kendi
+jetonu (eşit düz metinlerde bile farklı) ya da yazarken üretilen özeti olarak saklanır; muaf rol (`encrypt` `roles`) her
+elemanı açık, diğer herkes her elemanın kendi jetonunu okur. İstemci okuduğu jeton/özetleri diziyle geri gönderebilir —
+yer değiştirerek de (sıralama, silme) — ama bir değeri o alanda saklandığından fazla kez, başka alanın jetonunu ya da
+uydurma bir değeri gönderemez (kabulden önce **400 `Instance:100041`**). Yalnız `x-encryption` taşıyan elemanlar bekçiyi
+tetiklemez (jetonlar gidip gelir). Şifreli eleman yoluna ya da atasına filtre/groupBy/aggregation → 400.
+
+Ana akışa ve `role-matrix-master`'a dokunulmadı; üç ayrı akış, generator'dan üretilir:
+
+| Akış (`1.0.0`) | Master şema (`1.0.0`) | Transition'lar (`drafting`, hepsi `$self`) |
+|---|---|---|
+| `role-matrix-items` | `role-matrix-items-master` — `rootNote` (allow auditor, kök kontrol), `documents[].addedBy` (allow approver+auditor), `documents[].pages[].reviewer` (allow auditor), `grid[][].secret` (allow auditor, dizi içinde dizi), `labels[]` (korumasız string dizisi), `mirroredDocuments[]` | `edit-documents` (mapping yok — bekçi yüzeyi), `append-document` (transition mapping'i `newDocument`'i **saklanan** diziye ekler), `mirror` (header'sız GetInstanceData = çağıranın görüşü → `mirroredDocuments`), `touch` (senkron yanıt) |
+| `role-matrix-items-mask` | `role-matrix-items-mask-master` — `cards[].pan` (mask keepLast 4, muaf: auditor), `cards[].history[].ref` (replace `***`, muafiyet yok), `phones[]` (skaler eleman, mask keepFirst 2, muafiyet yok), `mirroredCards[]` | `edit-cards` (mapping yok), `mirror` (→ `mirroredCards`) |
+| `role-matrix-items-encrypt` | `role-matrix-items-encrypt-master` — `ids[].ssn` (encrypt, muaf: auditor), `ids[].ref` (hash), `ids[].label` (düz), `codes[]` (skaler eleman, encrypt, muaf: auditor), `mirroredIds[]` | `edit-ids` (mapping yok — doğrudan merge), `drop-first` (transition mapping'i **saklanan** `ids`'in — jetonlar — ilk elemanını atar, kalanı kaymış konumlarla döner), `mirror` (→ `mirroredIds`; jeton başka alana yazılamadığı için `<token>` / `<digest>` işareti kaydedilir) |
+
+Yeni task'ler: `role-matrix-items-read-task`, `role-matrix-items-mask-read-task`, `role-matrix-items-encrypt-read-task`
+(type 13, `config.flow` kendi akışı — `mirror-self` deseninin aynısı). Mapping'ler: `ItemsAppendDocumentMapping` ve
+`ItemsDropFirstIdMapping` (transition mapping'leri), `ItemsSelfReadMapping`, `ItemsMaskSelfReadMapping`,
+`ItemsEncryptSelfReadMapping`, `ItemsMaskSeedMapping` (start task'i). Vakalar **anahtarlı** başlatılır (`{ key, attributes }`)
+ki liste `{"key":{"eq":…}}` ile tam bu instance'a süzülsün. `role-matrix-items` vakası **auditor** tarafından tüm ağaç start
+gövdesinde açılır (tek istisna: viewer start'ını pinleyen test). Maskeli akışta `cards`/`phones` **start task'iyle**
+yazılır — tasarım gereği (her vakada aynı sabit değerler); bekçi start'ta çalışmadığından buna bağlı değildir. Şifreli
+akışta `ids`/`codes` auditor'ın **start gövdesiyle** düz metin gelir (saklı veri yok: ne bekçi ne echo kuralı devrede).
+
+`SchemaFieldArrayItemsTests` (24 test, `role-matrix-items`):
+
+| Test | Pinlenen |
+|---|---|
+| `TheDataFunction_PrunesItemFieldsOnEveryElement_PerCaller` (5) | viewer / maker / rolsüz: hiçbir korumalı alan yok; approver yalnız `addedBy`; auditor hepsi. Her durumda `title`/`text`/`cell` var, `documents` 2, `pages` 2+2, `grid` 2+1 eleman, sıra aynı, `labels` = `[a, b]` |
+| `TheDataFunction_LeaksNoHiddenItemValue_AnywhereInAViewersBody` | viewer gövdesinde gizli değerlerin hiçbiri ve `"addedBy"`/`"reviewer"`/`"secret"` anahtarları yok |
+| `TheInstanceGet_PrunesItemFieldsOnEveryElement` (3) / `TheInstanceList_FilteredByKey_PrunesItemFieldsOnEveryElement` (3) | GET ve anahtarla süzülmüş liste aynı budamayı uygular (viewer, approver, auditor) |
+| `ASyncTransitionResponse_PrunesItemFieldsOnEveryElement_ForAViewer` | `touch?sync=true` yanıtının `attributes`'ı budanmış; yeni `caseRef` yanıtta |
+| `AGetInstanceDataTaskWithoutHeaders_ReadsTheItemsAsItsCaller` (3) | `mirror`'ı viewer sürerse `mirroredDocuments` (auditor okur) `addedBy`/`reviewer`'sız; approver → yalnız `addedBy`; auditor → ikisi de |
+| `TheHistory_PrunesItemFieldsOnEveryElementOfTheRecordedStartBody` | `GET …/transitions` start satırı gövdesi viewer'a budanmış, auditor'a tam |
+| `TheWriteGuard_RefusesAViewersDocumentsArray_WhateverItHolds` (2) | viewer `edit-documents` `{documents:[{title:"x"}]}` ve `{documents:[]}` → 400 `Instance:100056`; instance `A`/`drafting`, auditor saklanan ağacı aynen görür |
+| `AViewerMayStartAnInstanceWithDocuments_BecauseAStartOverwritesNothing` | viewer `documents` (2 eleman, `title`+`addedBy`) taşıyan start → 2xx (saklı veri yok, bekçi start'ta çalışmaz); auditor `addedBy`'ları gönderildiği gibi görür, viewer'a budanmış |
+| `TheWriteGuard_AcceptsAViewersBodyWithoutTheArray` | viewer `{caseRef}` → 200, `caseRef` değişti, ağaç aynı |
+| `TheWriteGuard_AcceptsTheAuditorsDocumentsArray_AndItIsApplied` | auditor `documents` → 200, dizi bütün olarak değişti |
+| `AMappedAppend_ByAViewer_IsAccepted_AndKeepsTheHiddenFieldsOfTheStoredElements` | viewer `append-document` → 200; auditor 3 eleman görür, ilk ikisinin `addedBy`/`reviewer`'ı yerinde |
+| `TheWriteGuard_AcceptsAViewersEditOfAnUnguardedScalarArray` | viewer `{labels:[x,y,z]}` → 200 (altında korumalı yol yok) |
+
+`SchemaFieldArrayItemsMaskingTests` (19 test, `role-matrix-items-mask`):
+
+| Test | Pinlenen |
+|---|---|
+| `TheDataFunction_MasksItemFieldsOnEveryElement_PerCaller` (5) | her `pan` maskeli (aynı uzunluk, son 4) — auditor hariç; her `ref` `***` ve her `phones[k]` ilk 2 karakter — auditor dahil; `holder` ham. Yanlış yazılmış rol maskeli |
+| `TheDataFunction_ServesNoRawMaskedItemValue` | viewer gövdesinde ham `pan`/`ref`/telefon yok; auditor gövdesinde yalnız `pan`'lar ham |
+| `InstanceGetAndList_MaskItemFieldsOnEveryElement` (2) | GET + anahtarlı liste aynı maskeyi uygular |
+| `AGetInstanceDataTaskWithoutHeaders_CopiesTheItemsAsItsCallerIsServedThem` (2) | `mirror` viewer → `mirroredCards` maskeli; auditor → `pan` açık, `ref` yine `***` |
+| `TheWriteGuard_RefusesACardsArray_ForEveryCaller` (2) | `edit-cards` `cards` → viewer **ve auditor** 400 `Instance:100056` (`history[].ref` herkese maskeli — muafiyet yok) |
+| `TheWriteGuard_RefusesAPhonesArray_ForEveryCaller` (2) | yalnız `phones` → herkese 400 (maskeli skaler eleman) |
+| `TheWriteGuard_AcceptsABodyWithNeitherArray` | iki diziyi de taşımayan gövde → 200 |
+| `GroupingTheListByAnArrayWithMaskedItems_IsRefused` | viewer, anahtarla süzülmüş liste `groupBy={"fields":["attributes.cards"],"aggregations":{"count":true}}` → 400 ve yanıtta ham `pan` yok (düzeltmesiz runtime grup adı olarak ham diziyi döner: iki koşul da kırmızı) |
+| `AggregatingAMaskedItemField_IsRefused` (2) | `groupBy` içinde `"max"` / `"min"`: `"attributes.cards.pan"` → 400, ham `pan` yok |
+| `GroupingByASiblingTopLevelField_StillWorks` | kontrol: `groupBy` `attributes.caseRef` → 200, tek grup, `name` = `caseRef`, `count` 1 |
+
+Sorgu sözdizimi RowSecurityLab `CallerFilterAndGroupingTests` G-2'den (string yolu: `groupBy` ayrı query parametresi,
+`filter` yanında; aggregations `groupBy` içine gömülür — vnext `docs/runtime/instance-filtering-and-queries.md` § List queries).
+
+`SchemaFieldArrayItemsEncryptionTests` (13 test, `role-matrix-items-encrypt`; `ids` 3 eleman, 0 ve 2'nin `ssn` düz
+metni aynı; `codes` 2 değer):
+
+| Test | Pinlenen |
+|---|---|
+| `TheExemptRole_ReadsEveryElementInClear_AndEveryRefAsADigest` | auditor: her `ids[i].ssn` ve `codes[i]` açık, her `ref` `HASHED:SHA256:` özeti; ham `ref` gövdede hiç yok |
+| `EveryOtherCaller_ReadsEachElementsOwnToken_DistinctEvenForEqualPlaintexts` (3) | viewer / rolsüz / yanlış yazılmış rol: her `ssn` ve `codes` elemanı `ENCRYPTED:AES256:` jetonu, beş jeton da farklı (0 ve 2 eşit düz metin), `label` düz, gövdede ham değer yok |
+| `TheInstanceGet_ServesTokensToAViewer_AndPlaintextToTheAuditor` | instance GET aynı kuralı uygular |
+| `AViewerSendingTheArrayBackAsRead_IsAccepted_AndChangesNothing` | viewer `edit-ids` okuduğu `ids`'i (jeton + özet) aynen geri yollar → 200 (bekçi tetiklenmez); auditor aynı düz metinleri ve özetleri okur |
+| `AViewerSendingTheArrayBackReordered_IsAccepted_AndTheAuditorReadsTheNewOrder` | 0 ve 1 yer değiştirmiş → 200; auditor düz metinleri ve özetleri yeni sırada okur |
+| `DuplicatingAStoredTokenIntoAnExtraElement_IsRefused` | eleman 1'in jetonu 4. elemanda → 400 `Instance:100041`; saklanan veri aynı |
+| `ATokenFromAnotherField_IsRefused` | `codes[0]` jetonu `ids[0].ssn`'de → 400 `Instance:100041` |
+| `AMappingThatDropsTheFirstElement_ShiftsTheTokens_AndTheyStillOpen` | auditor `drop-first` → 200; 2 eleman, eski 1 ve 2'nin düz metinleri ve özetleri |
+| `GroupingTheListByTheEncryptedArray_IsRefused` | auditor `groupBy` `attributes.ids` → 400, gövdede düz `ssn` yok |
+| `AGetInstanceDataTaskWithoutHeaders_IsServedTokensOrPlaintextAsItsCaller` (2) | `mirror` viewer → `mirroredIds[i].ssn` = `<token>`; auditor → düz metin; `ref` her ikisinde `<digest>` |
+
+`SchemaFieldArrayItemsPublishTests` (12 test, ad-hoc şema, `SchemaRolesLabTests` deseni: `POST api/v1/definitions/publish`,
+anahtar `role-matrix-items-probe`, her çağrıda taze sürüm):
+
+| Test | Beklenen |
+|---|---|
+| `XRolesOnTheItemsSchemaItself_PublishesWithAWarning` | `tags.items` üzerinde `x-roles` → 200 (uyarı loglanır; alan orada korunmaz) |
+| `XRolesUnderADefsDefinitionReferencedByItems_PublishesWithAWarning` | `$defs.row` içinde `x-roles`, `items: {$ref}` → 200 + uyarı |
+| `XRolesUnderAdditionalProperties_PublishesWithAWarning` | `additionalProperties` içinde `x-roles` → 200 + uyarı |
+| `XMaskingOnAnItemProperty_UnderAnArrayDeclaringIncludes_IsRefused` | dizi `x-filterOperators: [includes]` + eleman alanında `x-masking` → 400 (tahmin kahini) |
+| `AMalformedGrantInAnItemPropertysXRoles_IsRefused` | `x-roles: [{grant: allow}]` (rolsüz) → 400 |
+| `EncryptionUnderItems_Publishes` (2) | eleman alanında `x-encryption` `encrypt` / `hash` → 200 (eski `EncryptUnderItems_IsStillRefused_UntilArrayEncryptionShips`) |
+| `TheLabSchemas_Publish` (3) | üç lab şeması (probe anahtarı, `$id`'siz) → 200 |
+| `XRolesOnTheArrayProperty_AndOnAnItemProperty_Publishes` / `XMaskingOnAnItemProperty_WithoutAFilterKeyword_Publishes` | doğru yerleşim ve `includes` reddinin temiz ikizi → 200 |
+
+**Master'da ölçülen (`72263458`, #1261 `src`'si stash'li — yeni dosyalar dahil —, 2026-11-30): 15/68.**
+`SchemaFieldArrayItemsTests` 8/24 (16 kırmızı: non-auditor data/GET/liste satırları, ham gövde, senkron yanıt,
+viewer/approver `mirror`, geçmiş, iki bekçi satırı — master 200 döner ve gizli alanları siler —, viewer start'ının viewer
+okuması; yeşil: 4 auditor satırı + bekçinin tetiklenmemesi gereken 4 kontrol). `SchemaFieldArrayItemsMaskingTests` 1/19.
+`SchemaFieldArrayItemsEncryptionTests` 0/13: akış düzeltme koşusunda yayınlandığı için master onu **çalıştırır** ve dizi
+elemanlarını düz metin saklar ve servis eder (viewer `ids[0].ssn` = ham SSN, `ref` özetsiz, `attributes.ids` ile groupBy
+200) — `item-field-protection-rollout-floor` bilinen sorununun ta kendisi. `SchemaFieldArrayItemsPublishTests` 6/12
+(kırmızı: bozuk eleman grant'i master'da 200; `encrypt`/`hash` pozitifleri, mask ve encrypt lab şemaları, mask ikizi
+master'da 400; yeşil: üç `x-roles` uyarı vakası master'da da 200 — kırıcı değil —, `includes` reddi, items lab şeması,
+`x-roles` ikizi). İlk iki koşu kaydı bu değişiklikten önceki 10 testlik publish sınıfına aittir.
+
+**Runtime davranışı — dayanak.** Testler konsey ve bakımcı kararını pinler; lab yazılırken vnext çalışma ağacındaki
+(commit'siz) #1261 koduyla karşılaştırıldı — echo kuralı `EncryptedValueFormat.FindIntroducedToken` (kural anahtarı başına
+sayım, istek tarafı) ve `InstanceDataProtector` (mapping tarafı, aynı kural anahtarı); x-roles yerleşim uyarıları
+`FieldMaskingDefinition.ValidateRolesPlacement` (`IsWarning`); bekçi `TransitionValidationService.GuardProtectedArrayWriteAsync` → `SchemaExposurePlan.ObscuresElementsOf`,
+kod `WorkflowErrorCodes.ProtectedArrayWriteRefused` = `Instance:100056`; muaf olunan maske sayılmaz (auditor `pan`'da
+muaf, `ref`'te değil → 400). Bekçi **start'ta çalışmaz**: `context.Instance.LatestData is null` iken (kök start ya da
+SubFlow çocuk start'ı — saklı veri yok, üzerine yazılacak bir şey yok) `Ok` döner; viewer start testi bunu pinler. Varsayılanlar: start gövdesi geçmişte `attributes` olarak
+kaydedilir (zarf kaydedilirse helper `attributes`'ı açar); maske karakteri `*` (mevcut maske testleriyle aynı); publish
+retlerinde yalnız 400 doğrulanır, mesaj metni pinlenmez.
+
+Nasıl çalıştırılır (bileşenler değiştiyse önce generator; şema dosyaları elle yazılır):
+
+```bash
+python3 core/Workflows/role-matrix-lab/build-role-matrix-lab.py
+dotnet test tests/Core.IntegrationTests --filter "FullyQualifiedName~RoleMatrixLab.SchemaFieldArrayItems"
+```
+
+Koşu kaydı:
+
+| Tarih | Runtime (commit, build) | `SchemaFieldArrayItemsTests` | `SchemaFieldArrayItemsMaskingTests` | `SchemaFieldArrayItemsPublishTests` | `SchemaFieldArrayItemsEncryptionTests` | Paket (RoleMatrixLab) | Kanıt (psql / trace) |
+|---|---|---|---|---|---|---|---|
+| 2026-11-30 | vnext master `72263458` (#1261 düzeltmesinin `src`'si stash'li; lokal core, `VNEXT_BASE_URL` 4201) | **8**/24 (16 kırmızı) | **1**/19 (18 kırmızı) | **4**/10 (6 kırmızı) | — (sınıf yoktu) | — | Sızıntı yeniden üretildi: Viewer ve rolsüz çağıran data function / GET / liste / senkron yanıt / geçmiş / Get* mirror'da `addedBy`, `reviewer`, `secret` görüyor; `attributes.cards` ile groupBy ham PAN'ları döndürüyor; publish `$defs`, `additionalProperties`, `items` şeması üzerindeki `x-roles`'u ve bozuk eleman grant'ini kabul ediyor, `items` altındaki `x-masking`'i reddediyor. Yeşil kalanlar: bekçinin aşırı tetiklenmediği kontroller + publish ikizleri. Maske akışı (düzeltme koşusunda yayınlanmış) master'da ham PAN servis ediyor — `item-field-protection-rollout-floor` bilinen sorununun ta kendisi |
+| 2026-11-30 | vnext `1261-bug-apply-x-roles-x-masking-x-encryption-inside-array-items`, commit'siz ara ağaç (o haliyle commit edilmedi; tek PR kararından önce; lokal core) | **24/24** | **19/19** | **10/10** | — (sınıf yoktu) | **175/175** (tam koşu içinde) | Tam paket: 872 geçti / 1 kırmızı / 132 atlandı — tek kırmızı `InstanceIdFilterLab` `NotAGuid` (lokal DB artefaktı: `idf-reader` 1.0.0 fixture düzeltmesinden önce yayınlanmış). psql: `role_matrix_items` son satırların 94/96'sı `addedBy` saklıyor (2'si Auditor'ün kendi düzenlemesi), maske akışında 70 satır ham PAN saklıyor (maske yalnız okumada). OpenObserve / Postgres MCP bağlı değildi: trace'e karşı doğrulanmadı, süre iddiası yok |
+| 2026-11-30 (tek PR) | vnext master `72263458` (#1261 `src`'si stash'li, yeni dosyalar dahil; lokal core 4201) | **8**/24 (16 kırmızı) | **1**/19 (18 kırmızı) | **6**/12 (6 kırmızı) | **0**/13 (13 kırmızı) | — | Şifreleme akışı (düzeltme koşusunda yayınlanmış) master'da dizi elemanlarını düz metin saklıyor ve viewer'a servis ediyor; `ref` özetlenmiyor; publish items altındaki `encrypt`/`hash`'i ve maskeyi reddediyor, bozuk eleman grant'ini kabul ediyor |
+| 2026-11-30 (tek PR) | vnext `1261-bug-apply-x-roles-x-masking-x-encryption-inside-array-items`, commit'siz son ağaç = commit `ab84d7cf` (`src` aynı; base `72263458`; lokal core 4201) | **24/24** | **19/19** | **12/12** | **13/13** | **190/190** (tam koşu içinde) | Tam paket: 887 geçti / 1 kırmızı / 132 atlandı — tek kırmızı yine `InstanceIdFilterLab` `NotAGuid` (lokal DB artefaktı). psql `role_matrix_items_encrypt.InstancesData` (17 satır): `ids[].ssn` 50/50 eleman `ENCRYPTED:AES256:`, `ids[].ref` 50/50 `HASHED:SHA256:`, `codes[]` 34/34 jeton; ham değer yalnız auditor `mirror`'ının bilerek korumasız `mirroredIds`'e yazdığı 1 satırda. OpenObserve (HTTP API; MCP bağlı değildi), lab penceresi: `Instance.AppendData` 164 çağrı ort. 0,41 / p95 2,03 / maks 3,49 ms; `Instance.Read/instance` ort. 1,91 / p95 3,78 ms; `Instance.Read/data` ort. 1,87 / p95 4,57 ms; `Transition.Validate` ort. 0,13 / p95 0,30 ms (8 hata span'ı = beklenen 400'ler); 5xx yok |
+
 ## 2026-11-20 — transition geçmişi: body filtresi ve header listeleri (vnext#1260)
 
 `GET .../instances/{id}/transitions` her satırın request body'sini kaydedildiği gibi (düz metin) saklar; #1260'a kadar
