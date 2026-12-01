@@ -46,6 +46,7 @@ bekler, status'u değil. Her task ayrı transition'da: kırmızı bir test tek b
 | `DataEtagCrossDomainTests` | DX-01–03 | vnext#1084 domain sınırında: partner child aynı state'te veri yazınca core parent'ın `functions/data`'sı eski ETag'e 200 + yeni `extensions`, değişmeyince 304; bileşik ETag `{parent}.{child}` partner child'ın kendi data ETag'iyle biter — bkz. § Data function ETag |
 | `FileOffloadCrossDomainTests` | XS-01–05 | `x-storage` domain sınırında: partner yaprağa proxy'lenen sync/async yükleme, leaf-owned handle (partner binding'i + owner), partner `functions/file` 200 / core parent 404, core'dan `GetFileAsync("partner", …)` — bkz. § x-storage |
 | `InstanceCallCredentialCrossDomainTests` | XC-01–08 | instance çağrısında çağıranın kimlik kuralı domain sınırında: SubFlow start + 14/11/12/19/15/13 task'ları core → partner, iç içe partner → core geri çağrısı, `userId` farkı — bkz. § Instance-call credential |
+| `BusyRestNotificationCrossDomainTests` | N1-01–02 | Busy alt tipli başlangıç state'inde doğan SubFlow child'ının state'ini parent'ın kendi projeksiyonu (`metadata.effectiveState`) görüyor mu: aynı domain ikizi (kontrol) ve core → partner — bkz. § Busy dinlenmesi bildirimi |
 
 `CrossDomainLabFixture` partner bileşenlerini (`partner/`, `vnext.partner.config.json`) bir kez yayınlar —
 harici-stack modunda SDK'nın `OnAfterEnvironmentReadyAsync` hook'u çağrılmadığı için fixture'da.
@@ -384,6 +385,69 @@ Cross-domain 304: core'da 2 indeksli okuma + bir Dapr çağrısı (p50 ~2.1 ms) 
 zaman-ayrıktır (yük benzer, ~3–5).
 
 **Lab tuzağı (2026-11-19):** `lab.sh up` tekrarlandığında compose, çıkmış `vnext-db-migrator-<d>`'yi yeniden başlatır; sidecar'ı (`network_mode: container:…`) eski ağ isim alanında kalır, migrator Dapr kilidinde `Connection refused` alır ve `compose up failed for core` görülür. Çare: `docker rm -f vnext-db-migrator-core vnext-db-migrator-dapr-core` ile çifti silip yeniden `up`; inatçıysa domain'leri `lab.sh`'ın compose çağrısıyla (`LAB_DAPR_CONFIG` dahil) tek tek kaldırıp `lab.sh status`.
+
+## Busy dinlenmesi bildirimi (`n1-busy-rest`, subflow-cost konseyi N1)
+
+**Soru:** child, Busy alt tipli (`subType: 5`) başlangıç state'inde doğup orada dinlenirse parent bunu öğreniyor mu?
+Start transition başlangıç state'ini hedeflediği ve state instance'ı Busy'de park ettiği için start hop'unda
+Busy → Active geçişi yoktur ve settlement hiçbir şey yayınlamaz. Parent'ın `held`'den haberdar olmasının **tek**
+yolu, oluşturma anındaki `sub:state-changed`'dir (outbox, Inbox ile teslim). Aynı domain'de bu event parent'ın
+kendi Inbox'ına gider. Cross-domain'de ise child'ın domain topic'ine (`vnext.partner.…`) yazılır, gövdesinde
+parent'ın domain'ini (`core`) taşır ve child'ın Inbox'ı onu domain uyuşmazlığı diye düşürür
+(vnext `InstanceSubStateChangedEventHandler`).
+
+Bileşenler (`build-data-etag-xd.py` üretir, `1.0.0`):
+
+| Bileşen | Domain | Rol |
+|---|---|---|
+| `de-busy-parent` → `de-busy-child` | core → core | kontrol ikizi |
+| `de-xd-busy-parent` → `de-xd-busy-child` | core → partner | şüpheli açık |
+
+Her iki child'da da `held` (başlangıç, `subType 5`) ve `released` (bitiş) state'leri vardır. `release`, Busy
+instance kabul etmediği için çağrılmaz. Test önce child'ın `held` + `B` olduğunu bekler, ardından parent'ın
+instance GET'indeki `metadata.effectiveState`'i 30 sn boyunca okur. State fonksiyonu child'a indiği için bu farkı
+gizler, bu yüzden kullanılmaz.
+
+### 2026-11-29 koşusu — N1 doğrulandı (runtime kusuru)
+
+Lab imajları vnext `perf/subflow-cost-11-model-cache-comments` (`c91b3692`), etiket `cost-11`, provider `dapr`.
+
+| Test | Sonuç | Parent `effectiveState` | Korelasyon `SubFlowCurrentState` / `SubFlowNotificationSeq` |
+|---|---|---|---|
+| N1-01 aynı domain | ✅ | `held` | `held` / 1 |
+| N1-02 cross-domain | ❌ | `wait-child` (30 sn sonra) | boş / 0 |
+
+Kalıcı kayıt (cross-domain, parent `6e02fcb7-…`, child `122bfcf6-…`):
+
+- Child `held`, `B`, `SubStateNotificationSeq = 1`, yani event üretildi.
+- Partner `sys_queues.OutboxMessages`: `instance.sub.state.changed`, topic
+  `vnext.partner.development.instance.sub.state.changed.v1`, gövdede `"domain":"core"`, işlendi.
+- Partner `sys_queues.InboxMessages`: aynı event partner'ın kendi Inbox'ına geldi ve işlendi olarak kapandı
+  (domain guard'ında düşürüldü).
+- Core'un outbox ve inbox tablolarında bu child için hiç satır yok.
+
+**Kapsam:** yaygın durum (child Busy olmayan bir state'te dinlenir) etkilenmez, çünkü start hop'unun Busy → Active
+geçişi bildirimi relay ile domain sınırının ötesine taşır (2026-11-28 probu). Açık yalnızca child'ın ilk dinlenme
+noktası Busy olduğunda vardır: Busy alt tipli başlangıç state'i ya da park edilmiş bir zincir. Bu durumda parent'ın
+projeksiyonu, child'ın bir sonraki hareketine kadar bayat kalır.
+
+### 2026-11-29 koşusu — düzeltmeyle yeşil
+
+Runtime düzeltmesi (vnext `perf/subflow-cost-12-start-response-substate`): runtime'ın child start yanıtı
+(`sub/instances/start`) child'ın son bildirimini (`subState`) taşır. Parent bu bildirimi, yalnızca oluşturma
+bildirimiyse (`NotificationSeq == 1`) ve child'ın domain'i aynı runtime'da barınmıyorsa, `SubflowStateService`
+üzerinden uygular. Lab imajları `cost-12`, provider `dapr`.
+
+| Test | Sonuç | Parent `effectiveState` | Korelasyon |
+|---|---|---|---|
+| N1-01 aynı domain | ✅ | `held` | `held` / 1 |
+| N1-02 cross-domain | ✅ (2 sn) | `held` | `held` / 1 |
+
+Aynı lab'da `CrossDomainLab` + `HumanTaskChain` + subflow suite'leri: 142/13/8. 13 kırmızının hepsi bilinen ortam
+sorunu, sub-state yoluyla ilgisi yok:
+- `FileOffload*` (6): lab sidecar'ında `vnext-blob-local` yok.
+- `FuturePay` (2): MockLab'a "Connection refused".
+- `ErrorBoundaryLab.SubFlowFaultChainTests` (5): MockLab'ın HTTP 400 mock'larına ulaşılamıyor.
 
 ## Başarı kriteri / bilinen kısıtlar
 
