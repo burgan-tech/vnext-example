@@ -1,0 +1,16 @@
+{
+  "key": "spf-boom",
+  "version": "1.0.1",
+  "domain": "core",
+  "flow": "sys-tasks",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "subprocess-fan-in-lab",
+    "script"
+  ],
+  "attributes": {
+    "type": "7",
+    "config": {}
+  }
+}

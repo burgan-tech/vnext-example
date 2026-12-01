@@ -1,0 +1,36 @@
+{
+  "key": "spf-spawn-children",
+  "version": "1.0.1",
+  "domain": "core",
+  "flow": "sys-tasks",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "subprocess-fan-in-lab",
+    "fan-out"
+  ],
+  "attributes": {
+    "type": "21",
+    "config": {
+      "mode": "inline",
+      "itemsPath": "$.items",
+      "itemAlias": "child",
+      "task": {
+        "key": "spf-start-child",
+        "domain": "core",
+        "flow": "sys-tasks",
+        "version": "1.0.1"
+      },
+      "execution": {
+        "maxDegreeOfParallelism": 1,
+        "itemTimeoutSeconds": 30,
+        "batchTimeoutSeconds": 120
+      },
+      "join": {
+        "policy": "all",
+        "resultKey": "spawned",
+        "ordered": true
+      }
+    }
+  }
+}

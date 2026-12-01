@@ -1,0 +1,136 @@
+{
+  "key": "spf-unwatched-parent",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.1",
+  "tags": [
+    "integration-test",
+    "subprocess-fan-in-lab",
+    "parent",
+    "fan-in"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "SubProcess Fan-In Lab parent (gate does not opt in)"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "spf-spawning",
+      "triggerType": 0,
+      "versionStrategy": "Major",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "spf-spawning",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Spawning (one SubProcess per item)"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [
+          {
+            "order": 1,
+            "task": {
+              "key": "spf-spawn-children",
+              "domain": "core",
+              "flow": "sys-tasks",
+              "version": "1.0.1"
+            },
+            "mapping": {
+              "location": "./src/SpfSpawnChildMapping.csx",
+              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWI6IHN0YXJ0cyBvbmUgc3BmLWNoaWxkIHBlciBpdGVtIG9mIDxjPiQuaXRlbXM8L2M+IHRocm91Z2ggYW4gQVNZTkMgU3ViUHJvY2VzcyB0YXNrCi8vLyAodm5leHQjMTI1OSkuIFRoZSBjaGlsZCBrZXkgaXMgZGVyaXZlZCBmcm9tIHRoZSBwYXJlbnQgaWQgYW5kIHRoZSBpdGVtIGlkLCBzbyBhIHRlc3QgY2FuIGZpbmQgZXZlcnkKLy8vIGNoaWxkIGZyb20gdGhlIHBhcmVudCBpZCBhbG9uZSBhbmQgZW5kIGl0IGluIHRoZSBvcmRlciBpdCBjaG9vc2VzLgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgU3BmU3Bhd25DaGlsZE1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJRmFuT3V0TWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gSXRlbUlucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0LCBGYW5PdXRJdGVtIGl0ZW0pCiAgICB7CiAgICAgICAgdmFyIHN1YiA9IHRhc2sgYXMgU3ViUHJvY2Vzc1Rhc2s7CiAgICAgICAgaWYgKHN1YiA9PSBudWxsKSB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigiVGhlIGZhbi1vdXQgaW5uZXIgdGFzayBtdXN0IGJlIGEgU3ViUHJvY2Vzc1Rhc2siKTsKCiAgICAgICAgc3ViLlNldERvbWFpbigiY29yZSIpOwogICAgICAgIHN1Yi5TZXRGbG93KCJzcGYtY2hpbGQiKTsKICAgICAgICBzdWIuU2V0VmVyc2lvbigiMS4wLjEiKTsKICAgICAgICBzdWIuU2V0Qm9keShuZXcgeyBpdGVtID0gaXRlbS5JdGVtS2V5IH0pOwogICAgICAgIHN1Yi5TZXRLZXkoJCJzcGYte2NvbnRleHQuSW5zdGFuY2UuSWQ6Tn0te2l0ZW0uSXRlbUtleX0iKTsKICAgICAgICBzdWIuU2V0U3luYyhmYWxzZSk7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9Cn0K"
+            }
+          }
+        ],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "spawned",
+            "target": "spf-waiting",
+            "triggerType": 1,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Spawned"
+              }
+            ],
+            "triggerKind": 10
+          }
+        ]
+      },
+      {
+        "key": "spf-waiting",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Waiting for every child"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "all-done",
+            "target": "spf-collected",
+            "triggerType": 1,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "All children ended"
+              }
+            ],
+            "rule": {
+              "location": "./src/SpfAllSettledRule.csx",
+              "code": "dXNpbmcgU3lzdGVtLkxpbnE7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWI6IHRoZSBmYW4taW4gZ2F0ZSAodm5leHQjMTI1OSkuIE9wZW5zIHdoZW4gZXZlcnkgc3BmLWNoaWxkIHRoZSBwYXJlbnQgc3RhcnRlZCBoYXMgZW5kZWQg4oCUCi8vLyBjb21wbGV0ZWQsIGZhdWx0ZWQgb3IgY2FuY2VsbGVkIGFsbCBjb3VudCDigJQgcmVhZCBmcm9tIHRoZSBwYXJlbnQncyBvd24gY29ycmVsYXRpb24gcm93cyB0aHJvdWdoCi8vLyA8Yz5jb250ZXh0LlJlbGF0ZWQuU3ViQ29ycmVsYXRpb25zQXN5bmM8L2M+LCB3aGljaCByZWFkcyBubyBjaGlsZCBhbmQgc28gaGFzIG5vIGNhcCBvbiBob3cgbWFueSBpdCBjb3VudHMuCi8vLyA8Yz5leHBlY3RlZDwvYz4gY29tZXMgZnJvbSB0aGUgc3RhcnQgYm9keSwgc28gYSBjb3JyZWxhdGlvbiB0aGF0IHdhcyBuZXZlciB3cml0dGVuIChhIGZhaWxlZCBzcGF3bikga2VlcHMgdGhlIGdhdGUKLy8vIHNodXQgaW5zdGVhZCBvZiBsZXR0aW5nIGl0IG9wZW4gZWFybHkuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBTcGZBbGxTZXR0bGVkUnVsZSA6IFNjcmlwdEJhc2UsIElDb25kaXRpb25NYXBwaW5nCnsKICAgIHB1YmxpYyBhc3luYyBUYXNrPGJvb2w+IEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciBleHBlY3RlZCA9IEdldFByb3BlcnR5VmFsdWU8aW50Pihjb250ZXh0Lkluc3RhbmNlPy5EYXRhLCAiZXhwZWN0ZWQiLCAwKTsKICAgICAgICBpZiAoZXhwZWN0ZWQgPD0gMCkKICAgICAgICAgICAgcmV0dXJuIGZhbHNlOwoKICAgICAgICB2YXIgY2hpbGRyZW4gPSBhd2FpdCBjb250ZXh0LlJlbGF0ZWQuU3ViQ29ycmVsYXRpb25zQXN5bmMoInNwZi1jaGlsZCIpOwogICAgICAgIHJldHVybiBjaGlsZHJlbi5Db3VudCA+PSBleHBlY3RlZCAmJiBjaGlsZHJlbi5BbGwoY2hpbGQgPT4gY2hpbGQuQ29ycmVsYXRpb25Db21wbGV0ZWQpOwogICAgfQp9Cg=="
+            }
+          }
+        ]
+      },
+      {
+        "key": "spf-collected",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Collected"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}
