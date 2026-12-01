@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "core",
-  "version": "1.0.1",
+  "version": "1.0.7",
   "tags": [
     "integration-test",
     "subprocess-fan-in-lab",
@@ -55,11 +55,11 @@
               "key": "spf-spawn-children",
               "domain": "core",
               "flow": "sys-tasks",
-              "version": "1.0.1"
+              "version": "1.0.7"
             },
             "mapping": {
               "location": "./src/SpfSpawnChildMapping.csx",
-              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWI6IHN0YXJ0cyBvbmUgc3BmLWNoaWxkIHBlciBpdGVtIG9mIDxjPiQuaXRlbXM8L2M+IHRocm91Z2ggYW4gQVNZTkMgU3ViUHJvY2VzcyB0YXNrCi8vLyAodm5leHQjMTI1OSkuIFRoZSBjaGlsZCBrZXkgaXMgZGVyaXZlZCBmcm9tIHRoZSBwYXJlbnQgaWQgYW5kIHRoZSBpdGVtIGlkLCBzbyBhIHRlc3QgY2FuIGZpbmQgZXZlcnkKLy8vIGNoaWxkIGZyb20gdGhlIHBhcmVudCBpZCBhbG9uZSBhbmQgZW5kIGl0IGluIHRoZSBvcmRlciBpdCBjaG9vc2VzLgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgU3BmU3Bhd25DaGlsZE1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJRmFuT3V0TWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gSXRlbUlucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0LCBGYW5PdXRJdGVtIGl0ZW0pCiAgICB7CiAgICAgICAgdmFyIHN1YiA9IHRhc2sgYXMgU3ViUHJvY2Vzc1Rhc2s7CiAgICAgICAgaWYgKHN1YiA9PSBudWxsKSB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigiVGhlIGZhbi1vdXQgaW5uZXIgdGFzayBtdXN0IGJlIGEgU3ViUHJvY2Vzc1Rhc2siKTsKCiAgICAgICAgc3ViLlNldERvbWFpbigiY29yZSIpOwogICAgICAgIHN1Yi5TZXRGbG93KCJzcGYtY2hpbGQiKTsKICAgICAgICBzdWIuU2V0VmVyc2lvbigiMS4wLjEiKTsKICAgICAgICBzdWIuU2V0Qm9keShuZXcgeyBpdGVtID0gaXRlbS5JdGVtS2V5IH0pOwogICAgICAgIHN1Yi5TZXRLZXkoJCJzcGYte2NvbnRleHQuSW5zdGFuY2UuSWQ6Tn0te2l0ZW0uSXRlbUtleX0iKTsKICAgICAgICBzdWIuU2V0U3luYyhmYWxzZSk7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9Cn0K"
+              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWI6IHN0YXJ0cyBvbmUgU3ViUHJvY2VzcyBjaGlsZCBwZXIgaXRlbSBvZiA8Yz4kLml0ZW1zPC9jPiAodm5leHQjMTI1OSkuIEVhY2ggaXRlbSBtYXkgbmFtZSBpdHMKLy8vIGNoaWxkIGZsb3cgKDxjPmZsb3c8L2M+LCBkZWZhdWx0IDxjPnNwZi1jaGlsZDwvYz4pIGFuZCBkb21haW4gKDxjPmRvbWFpbjwvYz4sIGRlZmF1bHQgPGM+Y29yZTwvYz4pOyB0aGUgcGFyZW50J3MKLy8vIDxjPmNoaWxkU3luYzwvYz4gKGRlZmF1bHQgZmFsc2UpIHN0YXJ0cyBldmVyeSBjaGlsZCBzeW5jaHJvbm91c2x5IOKAlCBhIGNoaWxkIHRoYXQgcnVucyBzdHJhaWdodCB0byBpdHMgZW5kIHRoZW4gZW5kcwovLy8gaW5zaWRlIGl0cyBvd24gc3RhcnQsIGJlZm9yZSB0aGUgcGFyZW50IHdyb3RlIHRoZSBjb3JyZWxhdGlvbi4gVGhlIGNoaWxkIGtleSBpcyBkZXJpdmVkIGZyb20gdGhlIHBhcmVudCBpZCBhbmQgdGhlCi8vLyBpdGVtIGlkLCBzbyBhIHRlc3QgY2FuIGZpbmQgZXZlcnkgY2hpbGQgZnJvbSB0aGUgcGFyZW50IGlkIGFsb25lIGFuZCBlbmQgaXQgaW4gdGhlIG9yZGVyIGl0IGNob29zZXMuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBTcGZTcGF3bkNoaWxkTWFwcGluZyA6IFNjcmlwdEJhc2UsIElGYW5PdXRNYXBwaW5nCnsKICAgIC8vLyA8c3VtbWFyeT5UaGUgbGFiJ3MgY29tcG9uZW50IHZlcnNpb247IGtlZXAgaW4gc3RlcCB3aXRoIFZFUlNJT04gaW4gYnVpbGQtc3VicHJvY2Vzcy1mYW4taW4tbGFiLnB5Ljwvc3VtbWFyeT4KICAgIHByaXZhdGUgY29uc3Qgc3RyaW5nIExhYlZlcnNpb24gPSAiMS4wLjciOwoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBJdGVtSW5wdXRIYW5kbGVyKFdvcmtmbG93VGFzayB0YXNrLCBTY3JpcHRDb250ZXh0IGNvbnRleHQsIEZhbk91dEl0ZW0gaXRlbSkKICAgIHsKICAgICAgICB2YXIgc3ViID0gdGFzayBhcyBTdWJQcm9jZXNzVGFzazsKICAgICAgICBpZiAoc3ViID09IG51bGwpIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKCJUaGUgZmFuLW91dCBpbm5lciB0YXNrIG11c3QgYmUgYSBTdWJQcm9jZXNzVGFzayIpOwoKICAgICAgICBvYmplY3QgdmFsdWUgPSBpdGVtLlZhbHVlOwogICAgICAgIHN1Yi5TZXREb21haW4oR2V0UHJvcGVydHlWYWx1ZTxzdHJpbmc+KHZhbHVlLCAiZG9tYWluIiwgImNvcmUiKSk7CiAgICAgICAgc3ViLlNldEZsb3coR2V0UHJvcGVydHlWYWx1ZTxzdHJpbmc+KHZhbHVlLCAiZmxvdyIsICJzcGYtY2hpbGQiKSk7CiAgICAgICAgc3ViLlNldFZlcnNpb24oTGFiVmVyc2lvbik7CiAgICAgICAgc3ViLlNldEJvZHkobmV3IHsgaXRlbSA9IGl0ZW0uSXRlbUtleSB9KTsKICAgICAgICBzdWIuU2V0S2V5KCQic3BmLXtjb250ZXh0Lkluc3RhbmNlLklkOk59LXtpdGVtLkl0ZW1LZXl9Iik7CiAgICAgICAgc3ViLlNldFN5bmMoR2V0UHJvcGVydHlWYWx1ZTxib29sPihjb250ZXh0Lkluc3RhbmNlPy5EYXRhLCAiY2hpbGRTeW5jIiwgZmFsc2UpKTsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSgpKTsKICAgIH0KfQo="
             }
           }
         ],
@@ -133,8 +133,51 @@
         "onEntries": [],
         "onExits": [],
         "transitions": []
+      },
+      {
+        "key": "spf-cancelled",
+        "stateType": 3,
+        "subType": 7,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Cancelled"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
       }
     ],
+    "cancel": {
+      "key": "cancel",
+      "target": "spf-cancelled",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Cancel"
+        }
+      ],
+      "onExecutionTasks": []
+    },
+    "updateData": {
+      "key": "spf-update",
+      "target": "$self",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Update data"
+        }
+      ],
+      "onExecutionTasks": []
+    },
     "sharedTransitions": [
       {
         "key": "report",

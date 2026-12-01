@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "core",
-  "version": "1.0.1",
+  "version": "1.0.7",
   "tags": [
     "integration-test",
     "subprocess-fan-in-lab",
@@ -80,7 +80,7 @@
                   "key": "spf-boom",
                   "domain": "core",
                   "flow": "sys-tasks",
-                  "version": "1.0.1"
+                  "version": "1.0.7"
                 },
                 "mapping": {
                   "location": "./src/SpfBoomMapping.csx",

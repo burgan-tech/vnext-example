@@ -10,7 +10,7 @@ namespace Core.IntegrationTests.Tests.SubProcessFanInLab;
 /// opens when the last child ends. Before #1259 a SubProcess end only closed its correlation: the gate
 /// stayed shut, and a child that reported through a parent transition got 409 from the parked parent.
 /// </summary>
-public class SubProcessFanInLabTests : WorkflowTestBase
+public partial class SubProcessFanInLabTests : WorkflowTestBase
 {
     private const string Parent = "spf-parent";
     private const string MixedParent = "spf-mixed-parent";
@@ -63,7 +63,12 @@ public class SubProcessFanInLabTests : WorkflowTestBase
 
         var ends = items.Select(async item =>
         {
+            // A child is started async: until its own start rests in spf-working it is Busy and refuses a transition
+            // (409, by design). End it the moment it rests there — the parent is still spawning the rest.
             var child = await ResolveChildAsync(parentId, item.id);
+            await WaitForInstanceStateAsync(Child, child, "spf-working", timeout: GateTimeout);
+            await WaitUntilAsync(async () => (await GetInstanceStateAsync(Child, child)).Status == "A",
+                $"child {child} never rested Active", GateTimeout);
             var status = await RunAsync(Child, child, "finish");
             Assert.True((int)status < 400, $"finish on {child} was refused with {(int)status}");
         });
@@ -178,14 +183,14 @@ public class SubProcessFanInLabTests : WorkflowTestBase
     }
 
     /// <summary>The child's instance id, from the key <c>SpfSpawnChildMapping</c> gives it; waits until it exists.</summary>
-    private async Task<string> ResolveChildAsync(string parentId, string itemId)
+    private async Task<string> ResolveChildAsync(string parentId, string itemId, string childFlow = Child)
     {
         var key = $"spf-{Guid.Parse(parentId):N}-{itemId}";
         string? id = null;
         await WaitUntilAsync(async () =>
         {
             var (status, body) = await SendRawAsync(HttpMethod.Get,
-                $"api/v1/core/workflows/{Child}/instances/{key}", headers: Headers());
+                $"api/v1/core/workflows/{childFlow}/instances/{key}", headers: Headers());
             if (status != HttpStatusCode.OK) return false;
             id = JsonDocument.Parse(body).RootElement.GetProperty("id").GetString();
             return !string.IsNullOrEmpty(id);
@@ -193,9 +198,9 @@ public class SubProcessFanInLabTests : WorkflowTestBase
         return id!;
     }
 
-    private async Task EndChildAsync(string childId, string how)
+    private async Task EndChildAsync(string childId, string how, string childFlow = Child)
     {
-        var status = await RunAsync(Child, childId, how);
+        var status = await RunAsync(childFlow, childId, how);
         Assert.True((int)status < 400, $"{how} on {childId} was refused with {(int)status}");
     }
 

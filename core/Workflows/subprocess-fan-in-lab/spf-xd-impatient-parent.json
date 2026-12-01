@@ -1,0 +1,185 @@
+{
+  "key": "spf-xd-impatient-parent",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.7",
+  "tags": [
+    "integration-test",
+    "subprocess-fan-in-lab",
+    "parent",
+    "fan-in",
+    "cross-domain"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "SubProcess Fan-In Lab cross-domain parent whose partner child outlasts the start call"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "spf-spawning",
+      "triggerType": 0,
+      "versionStrategy": "Major",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "spf-spawning",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Spawning (one partner SubProcess per item; the start call times out)"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [
+          {
+            "order": 1,
+            "task": {
+              "key": "spf-spawn-xd-children-impatient",
+              "domain": "core",
+              "flow": "sys-tasks",
+              "version": "1.0.7"
+            },
+            "mapping": {
+              "location": "./src/SpfSpawnXdChildMapping.csx",
+              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWIgKGNyb3NzLWRvbWFpbiwgdm5leHQjMTI1OSk6IHN0YXJ0cyBvbmUgU3ViUHJvY2VzcyBjaGlsZCBwZXIgaXRlbSBvZiA8Yz4kLml0ZW1zPC9jPiBpbiBBTk9USEVSCi8vLyBkb21haW4g4oCUIDxjPiQuY2hpbGREb21haW48L2M+LzxjPiQuY2hpbGRGbG93PC9jPi88Yz4kLmNoaWxkVmVyc2lvbjwvYz4gb2YgdGhlIHBhcmVudCAoc3BmLXhkLXBhcmVudCBpbiBjb3JlIHN0YXJ0cwovLy8gc3BmLXhkLWNoaWxkIGluIHBhcnRuZXI7IHNwZi14ZC1wYXJ0bmVyLXBhcmVudCBpbiBwYXJ0bmVyIHN0YXJ0cyBzcGYtY2hpbGQgaW4gY29yZSkuIEtleQovLy8gPGM+c3BmLXtwYXJlbnRJZDpOfS17aXRlbUlkfTwvYz47IHN0YXJ0ZWQgc3luY2hyb25vdXNseSB3aGVuIDxjPiQuY2hpbGRTeW5jPC9jPiBpcyB0cnVlIChhIGNoaWxkIHRoYXQgZW5kcyBhdCBvbmNlIHRoZW4KLy8vIGVuZHMgaW5zaWRlIGl0cyBvd24gc3RhcnQpLCBlbHNlIGFzeW5jLgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgU3BmU3Bhd25YZENoaWxkTWFwcGluZyA6IFNjcmlwdEJhc2UsIElGYW5PdXRNYXBwaW5nCnsKICAgIC8vLyA8c3VtbWFyeT5UaGUgcGFydG5lciBsYWIgdmVyc2lvbiAoYnVpbGQtc3VicHJvY2Vzcy1mYW4taW4tbGFiLnB5IFBBUlRORVJfVkVSU0lPTikuPC9zdW1tYXJ5PgogICAgcHJpdmF0ZSBjb25zdCBzdHJpbmcgUGFydG5lclZlcnNpb24gPSAiMS4wLjQiOwoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBJdGVtSW5wdXRIYW5kbGVyKFdvcmtmbG93VGFzayB0YXNrLCBTY3JpcHRDb250ZXh0IGNvbnRleHQsIEZhbk91dEl0ZW0gaXRlbSkKICAgIHsKICAgICAgICB2YXIgc3ViID0gdGFzayBhcyBTdWJQcm9jZXNzVGFzazsKICAgICAgICBpZiAoc3ViID09IG51bGwpIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKCJUaGUgZmFuLW91dCBpbm5lciB0YXNrIG11c3QgYmUgYSBTdWJQcm9jZXNzVGFzayIpOwoKICAgICAgICBzdWIuU2V0RG9tYWluKEdldFByb3BlcnR5VmFsdWU8c3RyaW5nPihjb250ZXh0Lkluc3RhbmNlPy5EYXRhLCAiY2hpbGREb21haW4iLCAicGFydG5lciIpKTsKICAgICAgICBzdWIuU2V0RmxvdyhHZXRQcm9wZXJ0eVZhbHVlPHN0cmluZz4oY29udGV4dC5JbnN0YW5jZT8uRGF0YSwgImNoaWxkRmxvdyIsICJzcGYteGQtY2hpbGQiKSk7CiAgICAgICAgc3ViLlNldFZlcnNpb24oR2V0UHJvcGVydHlWYWx1ZTxzdHJpbmc+KGNvbnRleHQuSW5zdGFuY2U/LkRhdGEsICJjaGlsZFZlcnNpb24iLCBQYXJ0bmVyVmVyc2lvbikpOwogICAgICAgIHN1Yi5TZXRCb2R5KG5ldyB7IGl0ZW0gPSBpdGVtLkl0ZW1LZXkgfSk7CiAgICAgICAgc3ViLlNldEtleSgkInNwZi17Y29udGV4dC5JbnN0YW5jZS5JZDpOfS17aXRlbS5JdGVtS2V5fSIpOwogICAgICAgIHN1Yi5TZXRTeW5jKEdldFByb3BlcnR5VmFsdWU8Ym9vbD4oY29udGV4dC5JbnN0YW5jZT8uRGF0YSwgImNoaWxkU3luYyIsIGZhbHNlKSk7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9Cn0K"
+            }
+          }
+        ],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "spawned",
+            "target": "spf-waiting",
+            "triggerType": 1,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Spawned"
+              }
+            ],
+            "triggerKind": 10
+          }
+        ]
+      },
+      {
+        "key": "spf-waiting",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Waiting for every child"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "all-done",
+            "target": "spf-collected",
+            "triggerType": 1,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "All children ended"
+              }
+            ],
+            "rule": {
+              "location": "./src/SpfXdAllSettledRule.csx",
+              "code": "dXNpbmcgU3lzdGVtLkxpbnE7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWZhbi1pbi1sYWIgKGNyb3NzLWRvbWFpbik6IHRoZSBmYW4taW4gZ2F0ZSBvZiBzcGYteGQtcGFyZW50ICh2bmV4dCMxMjU5KSDigJQgb3BlbnMgd2hlbiBldmVyeSBjaGlsZCBvZgovLy8gPGM+JC5jaGlsZEZsb3c8L2M+IChzcGYteGQtY2hpbGQgYnkgZGVmYXVsdCkgaXQgc3RhcnRlZCBpbiB0aGUgcGFydG5lciBkb21haW4gaGFzIGVuZGVkLiBSZWFkcyB0aGUgcGFyZW50J3Mgb3duCi8vLyBjb3JyZWxhdGlvbiByb3dzLCBzbyBubyBjaGlsZCBpcyByZWFkIGFjcm9zcyB0aGUgZG9tYWluIGJvdW5kYXJ5LgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgU3BmWGRBbGxTZXR0bGVkUnVsZSA6IFNjcmlwdEJhc2UsIElDb25kaXRpb25NYXBwaW5nCnsKICAgIHB1YmxpYyBhc3luYyBUYXNrPGJvb2w+IEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciBleHBlY3RlZCA9IEdldFByb3BlcnR5VmFsdWU8aW50Pihjb250ZXh0Lkluc3RhbmNlPy5EYXRhLCAiZXhwZWN0ZWQiLCAwKTsKICAgICAgICBpZiAoZXhwZWN0ZWQgPD0gMCkKICAgICAgICAgICAgcmV0dXJuIGZhbHNlOwoKICAgICAgICAvLyBUeXBlZCwgbm90IHZhcjogRGF0YSBpcyBkeW5hbWljLCBzbyBhIHZhciBoZXJlIHN0YXlzIGR5bmFtaWMgYW5kIHRoZSBsYW1iZGEgYmVsb3cgd291bGQgbm90IGNvbXBpbGUgKENTMTk3NykuCiAgICAgICAgc3RyaW5nIGNoaWxkRmxvdyA9IEdldFByb3BlcnR5VmFsdWU8c3RyaW5nPihjb250ZXh0Lkluc3RhbmNlPy5EYXRhLCAiY2hpbGRGbG93IiwgInNwZi14ZC1jaGlsZCIpOwogICAgICAgIHZhciBjaGlsZHJlbiA9IGF3YWl0IGNvbnRleHQuUmVsYXRlZC5TdWJDb3JyZWxhdGlvbnNBc3luYyhjaGlsZEZsb3cpOwogICAgICAgIHJldHVybiBjaGlsZHJlbi5Db3VudCA+PSBleHBlY3RlZCAmJiBjaGlsZHJlbi5BbGwoY2hpbGQgPT4gY2hpbGQuQ29ycmVsYXRpb25Db21wbGV0ZWQpOwogICAgfQp9Cg=="
+            }
+          }
+        ],
+        "wakeOnSubProcessEnd": [
+          "spf-xd-child",
+          "spf-xd-instant-child",
+          "spf-xd-slow-child"
+        ]
+      },
+      {
+        "key": "spf-collected",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Collected"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      },
+      {
+        "key": "spf-cancelled",
+        "stateType": 3,
+        "subType": 7,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Cancelled"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ],
+    "cancel": {
+      "key": "cancel",
+      "target": "spf-cancelled",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Cancel"
+        }
+      ],
+      "onExecutionTasks": []
+    },
+    "updateData": {
+      "key": "spf-update",
+      "target": "$self",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Update data"
+        }
+      ],
+      "onExecutionTasks": []
+    }
+  }
+}
