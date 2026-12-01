@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "partner",
-  "version": "1.0.4",
+  "version": "1.0.2",
   "tags": [
     "integration-test",
     "subprocess-fan-in-lab",

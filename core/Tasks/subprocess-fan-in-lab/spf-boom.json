@@ -1,6 +1,6 @@
 {
   "key": "spf-boom",
-  "version": "1.0.7",
+  "version": "1.0.5",
   "domain": "core",
   "flow": "sys-tasks",
   "flowVersion": "1.0.0",

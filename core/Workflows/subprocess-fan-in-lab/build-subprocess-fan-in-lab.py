@@ -24,26 +24,14 @@ has ended (`SpfAllSettledRule`, over the parent's correlations through `context.
 * spf-grandparent — starts spf-parent as an S SubFlow: the gate lives in a SubFlow child.
 * spf-other-child — an spf-child under another key, which no gate lists.
 * spf-instant-child — runs straight to its end; started synchronously it ends inside its own start.
-* spf-instant-boom-child — runs straight into a throwing task: it faults inside its own start.
-* spf-parallel-parent — spf-all-children-parent's gate, spawned by a fan-out that starts 4 children at a time.
 * spf-holder — the S SubFlow spf-detour-parent waits in.
-* spf-missing-child is never published: an item naming it makes that child's start fail (vnext#1259: the SubProcess
-  task records a child before it starts it, and withdraws the record when the start fails).
 
 Cross-domain (the partner side is written under partner/, published by the CrossDomainLab fixture):
 * spf-xd-parent (core) — starts `$.childFlow` (spf-xd-child by default) in partner, sync when `$.childSync`; the gate
   is woken by spf-xd-child and spf-xd-instant-child ends.
 * spf-xd-child (partner) — rests in `spf-working` until `finish` or `cancel`.
 * spf-xd-instant-child (partner) — runs straight to its end; started synchronously it ends inside its own start.
-* spf-xd-instant-boom-child (partner) — faults inside its own start.
-* spf-xd-slow-child (partner) — its start runs a task that waits 65 s before it ends: started synchronously by
-  spf-xd-impatient-parent the start call outlasts the orchestration's 60 s remote-invocation timeout
-  (`ExecutionApi:InvocationTimeoutSeconds`) and fails while the child lives on. (The SubProcess task's own `timeoutSeconds`
-  bounds only the URL path; the Dapr path ignores it — measured 2026-12-01.)
-* spf-xd-impatient-parent (core) — spf-xd-parent whose SubProcess child (spf-xd-slow-child) outlasts the start call.
-* spf-xd-subflow-parent (core) — runs spf-xd-instant-boom-child in partner as an S SubFlow: the child faults inside
-  its own start, so the parent must fault too (a fault that never crossed the boundary left it waiting forever).
-* spf-xd-partner-parent (partner) — starts `$.childFlow` in core; the gate is woken by spf-child and spf-instant-child ends.
+* spf-xd-partner-parent (partner) — starts spf-child in core; the gate is woken by spf-child ends.
 
 Every parent declares the reserved `cancel` (→ `spf-cancelled`) and an updateData `spf-update` (`$self`).
 
@@ -58,9 +46,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TASKS = ROOT.parent.parent / "Tasks" / "subprocess-fan-in-lab"
-VERSION = "1.0.7"  # 1.0.0: master reproduction run; 1.0.1: first lab; 1.0.2-1.0.5: the extended cases; 1.0.6/1.0.7: early ends
+VERSION = "1.0.5"  # 1.0.0: master reproduction run; 1.0.1: first lab; 1.0.2-1.0.5: the extended cases
 # Keep SpfSpawnChildMapping.csx LabVersion in step: the mapping pins the child version it starts.
-PARTNER_VERSION = "1.0.4"  # 1.0.0: first cross-domain run; 1.0.1/1.0.2: spf-xd-instant-child; 1.0.3/1.0.4: early ends
+PARTNER_VERSION = "1.0.2"  # 1.0.0: first cross-domain run; 1.0.1/1.0.2: spf-xd-instant-child
 # Keep SpfSpawnXdChildMapping.csx PartnerVersion in step.
 TAGS = ["integration-test", "subprocess-fan-in-lab"]
 
@@ -243,16 +231,6 @@ instant_child = envelope(
      state("spf-finished", 3, 1, "Finished")],
 )
 
-instant_boom_child = envelope(
-    "spf-instant-boom-child",
-    ["child"],
-    "SubProcess Fan-In Lab child that faults at once",
-    [state("spf-instant-working", 1, 0, "Working (faults at once)",
-           [transition("boom", "spf-finished", 1, "Boom (faults)",
-                       tasks=[{"order": 1, "task": ref("spf-boom"), "mapping": code("SpfBoomMapping.csx")}])]),
-     state("spf-finished", 3, 1, "Finished")],
-)
-
 holder = envelope(
     "spf-holder",
     ["child"],
@@ -352,20 +330,7 @@ all_children_parent = envelope(
     "spf-all-children-parent",
     ["parent", "fan-in"],
     "SubProcess Fan-In Lab parent (gate counts every child, woken by spf-child only)",
-    [spawning("spf-waiting"),
-     gate(rule="SpfAllChildrenRule.csx", wake=("spf-child", "spf-instant-child", "spf-instant-boom-child")),
-     collected(), cancelled()],
-    extra=parent_extra(),
-)
-
-parallel_parent = envelope(
-    "spf-parallel-parent",
-    ["parent", "fan-in"],
-    "SubProcess Fan-In Lab parent (children spawned 4 at a time)",
-    [state("spf-spawning", 1, 0, "Spawning (4 SubProcess children at a time)",
-           [transition("spawned", "spf-waiting", 1, "Spawned")],
-           on_entries=[{"order": 1, "task": ref("spf-spawn-children-parallel"), "mapping": code("SpfSpawnChildMapping.csx")}]),
-     gate(rule="SpfAllChildrenRule.csx", wake=("spf-child", "spf-instant-child", "spf-instant-boom-child")),
+    [spawning("spf-waiting"), gate(rule="SpfAllChildrenRule.csx", wake=("spf-child", "spf-instant-child")),
      collected(), cancelled()],
     extra=parent_extra(),
 )
@@ -389,37 +354,8 @@ xd_parent = envelope(
     [state("spf-spawning", 1, 0, "Spawning (one partner SubProcess per item)",
            [transition("spawned", "spf-waiting", 1, "Spawned")],
            on_entries=[{"order": 1, "task": ref("spf-spawn-xd-children"), "mapping": code("SpfSpawnXdChildMapping.csx")}]),
-     gate(wake=("spf-xd-child", "spf-xd-instant-child", "spf-xd-instant-boom-child"), rule="SpfXdAllSettledRule.csx"),
+     gate(wake=("spf-xd-child", "spf-xd-instant-child"), rule="SpfXdAllSettledRule.csx"),
      collected(), cancelled()],
-    extra=parent_extra(),
-)
-
-xd_impatient_parent = envelope(
-    "spf-xd-impatient-parent",
-    ["parent", "fan-in", "cross-domain"],
-    "SubProcess Fan-In Lab cross-domain parent whose partner child outlasts the start call",
-    [state("spf-spawning", 1, 0, "Spawning (one partner SubProcess per item; the start call times out)",
-           [transition("spawned", "spf-waiting", 1, "Spawned")],
-           on_entries=[{"order": 1, "task": ref("spf-spawn-xd-children-impatient"),
-                        "mapping": code("SpfSpawnXdChildMapping.csx")}]),
-     gate(wake=("spf-xd-child", "spf-xd-instant-child", "spf-xd-slow-child"), rule="SpfXdAllSettledRule.csx"),
-     collected(), cancelled()],
-    extra=parent_extra(),
-)
-
-xd_subflow_parent = envelope(
-    "spf-xd-subflow-parent",
-    ["parent", "cross-domain"],
-    "SubProcess Fan-In Lab cross-domain parent whose S SubFlow child (partner) faults at once",
-    [state("spf-begin", 1, 0, "Begin", [transition("begin", "spf-nesting", 1, "Begin")]),
-     state("spf-nesting", 4, 0, "Nesting (S SubFlow spf-xd-instant-boom-child in partner)",
-           [transition("nested", "spf-done", 1, "Nested")],
-           sub_flow={"type": "S",
-                     "process": {"key": "spf-xd-instant-boom-child", "domain": "partner", "version": PARTNER_VERSION,
-                                 "flow": "sys-flows"},
-                     "mapping": code("SpfHolderMapping.csx")}),
-     state("spf-done", 3, 1, "Done"),
-     cancelled()],
     extra=parent_extra(),
 )
 
@@ -435,14 +371,6 @@ tasks = [
         "execution": {"maxDegreeOfParallelism": 1, "itemTimeoutSeconds": 30, "batchTimeoutSeconds": 120},
         "join": {"policy": "all", "resultKey": "spawned", "ordered": True},
     }, "fan-out"),
-    task("spf-spawn-children-parallel", "21", {
-        "mode": "inline",
-        "itemsPath": "$.items",
-        "itemAlias": "child",
-        "task": ref("spf-start-child"),
-        "execution": {"maxDegreeOfParallelism": 4, "itemTimeoutSeconds": 30, "batchTimeoutSeconds": 120},
-        "join": {"policy": "all", "resultKey": "spawned", "ordered": True},
-    }, "fan-out"),
     task("spf-start-child", "14", {"domain": "core", "flow": "spf-child", "version": VERSION}, "subprocess"),  # the mapping sets flow/domain per item
     task("spf-boom", "7", {}, "script"),
     task("spf-spawn-xd-children", "21", {
@@ -456,22 +384,10 @@ tasks = [
     task("spf-start-xd-child", "14",
          {"domain": "partner", "flow": "spf-xd-child", "version": PARTNER_VERSION, "useDapr": True, "timeoutSeconds": 30},
          "subprocess"),
-    task("spf-spawn-xd-children-impatient", "21", {
-        "mode": "inline",
-        "itemsPath": "$.items",
-        "itemAlias": "child",
-        "task": ref("spf-start-xd-child-impatient"),
-        "execution": {"maxDegreeOfParallelism": 1, "itemTimeoutSeconds": 30, "batchTimeoutSeconds": 120},
-        "join": {"policy": "all", "resultKey": "spawned", "ordered": True},
-    }, "fan-out"),
-    task("spf-start-xd-child-impatient", "14",
-         {"domain": "partner", "flow": "spf-xd-slow-child", "version": PARTNER_VERSION, "useDapr": True, "timeoutSeconds": 120},
-         "subprocess"),
 ]
 
-for flow in (child, other_child, instant_child, instant_boom_child, holder, parent, mixed_parent, unwatched_parent,
-             idle_parent, busy_parent, timed_parent, detour_parent, throwing_parent, all_children_parent, parallel_parent,
-             grandparent, xd_parent, xd_impatient_parent, xd_subflow_parent):
+for flow in (child, other_child, instant_child, holder, parent, mixed_parent, unwatched_parent, idle_parent,
+             busy_parent, timed_parent, detour_parent, throwing_parent, all_children_parent, grandparent, xd_parent):
     (ROOT / f"{flow['key']}.json").write_text(json.dumps(flow, indent=2, ensure_ascii=False) + "\n")
 
 TASKS.mkdir(parents=True, exist_ok=True)
@@ -512,26 +428,6 @@ xd_instant_child = partner(envelope(
      state("spf-finished", 3, 1, "Finished")],
 ))
 
-xd_instant_boom_child = partner(envelope(
-    "spf-xd-instant-boom-child",
-    ["child", "cross-domain"],
-    "SubProcess Fan-In Lab cross-domain child that faults at once (partner)",
-    [state("spf-instant-working", 1, 0, "Working (faults at once)",
-           [transition("boom", "spf-finished", 1, "Boom (faults)",
-                       tasks=[{"order": 1, "task": partner_ref("spf-xd-boom"), "mapping": code("SpfBoomMapping.csx")}])]),
-     state("spf-finished", 3, 1, "Finished")],
-))
-
-xd_slow_child = partner(envelope(
-    "spf-xd-slow-child",
-    ["child", "cross-domain"],
-    "SubProcess Fan-In Lab cross-domain child whose start waits before it ends (partner)",
-    [state("spf-slow-working", 1, 0, "Working (waits 65 s, then ends)",
-           [transition("done", "spf-finished", 1, "Done",
-                       tasks=[{"order": 1, "task": partner_ref("spf-xd-sleep"), "mapping": code("SpfSleepMapping.csx")}])]),
-     state("spf-finished", 3, 1, "Finished")],
-))
-
 xd_partner_parent = partner(envelope(
     "spf-xd-partner-parent",
     ["parent", "fan-in", "cross-domain"],
@@ -540,7 +436,7 @@ xd_partner_parent = partner(envelope(
            [transition("spawned", "spf-waiting", 1, "Spawned")],
            on_entries=[{"order": 1, "task": partner_ref("spf-xd-spawn-core-children"),
                         "mapping": code("SpfSpawnXdChildMapping.csx")}]),
-     gate(wake=("spf-child", "spf-instant-child"), rule="SpfXdAllSettledRule.csx"), collected(), cancelled()],
+     gate(), collected(), cancelled()],
     extra=parent_extra(),
 ))
 
@@ -556,13 +452,11 @@ partner_tasks = [partner(t) for t in (
     task("spf-xd-start-core-child", "14",
          {"domain": "core", "flow": "spf-child", "version": VERSION, "useDapr": True, "timeoutSeconds": 30},
          "subprocess"),
-    task("spf-xd-boom", "7", {}, "script"),
-    task("spf-xd-sleep", "7", {}, "script"),
 )]
 
 (PARTNER / "Workflows" / "subprocess-fan-in-xd").mkdir(parents=True, exist_ok=True)
 (PARTNER / "Tasks" / "subprocess-fan-in-xd").mkdir(parents=True, exist_ok=True)
-for flow in (xd_child, xd_instant_child, xd_instant_boom_child, xd_slow_child, xd_partner_parent):
+for flow in (xd_child, xd_instant_child, xd_partner_parent):
     (PARTNER / "Workflows" / "subprocess-fan-in-xd" / f"{flow['key']}.json").write_text(
         json.dumps(flow, indent=2, ensure_ascii=False) + "\n")
 for t in partner_tasks:

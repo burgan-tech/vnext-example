@@ -13,7 +13,7 @@ using BBT.Workflow.Scripting;
 public class SpfSpawnXdChildMapping : ScriptBase, IFanOutMapping
 {
     /// <summary>The partner lab version (build-subprocess-fan-in-lab.py PARTNER_VERSION).</summary>
-    private const string PartnerVersion = "1.0.4";
+    private const string PartnerVersion = "1.0.2";
 
     public Task<ScriptResponse> ItemInputHandler(WorkflowTask task, ScriptContext context, FanOutItem item)
     {

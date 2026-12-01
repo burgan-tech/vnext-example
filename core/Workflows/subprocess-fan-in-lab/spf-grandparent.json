@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "core",
-  "version": "1.0.7",
+  "version": "1.0.5",
   "tags": [
     "integration-test",
     "subprocess-fan-in-lab",
@@ -82,7 +82,7 @@
           "process": {
             "key": "spf-parent",
             "domain": "core",
-            "version": "1.0.7",
+            "version": "1.0.5",
             "flow": "sys-flows"
           },
           "mapping": {

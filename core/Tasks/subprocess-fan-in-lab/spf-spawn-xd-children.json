@@ -1,6 +1,6 @@
 {
   "key": "spf-spawn-xd-children",
-  "version": "1.0.7",
+  "version": "1.0.5",
   "domain": "core",
   "flow": "sys-tasks",
   "flowVersion": "1.0.0",
@@ -19,7 +19,7 @@
         "key": "spf-start-xd-child",
         "domain": "core",
         "flow": "sys-tasks",
-        "version": "1.0.7"
+        "version": "1.0.5"
       },
       "execution": {
         "maxDegreeOfParallelism": 1,

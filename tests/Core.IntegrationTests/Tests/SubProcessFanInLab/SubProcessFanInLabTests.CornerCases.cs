@@ -6,7 +6,7 @@ namespace Core.IntegrationTests.Tests.SubProcessFanInLab;
 
 /// <summary>
 /// vnext#1259 — the corner cases of the SubProcess fan-in wake: the delivery paths a child's end takes (a sync relay
-/// that wakes the parent inline; an end inside the child's own start is the EarlyEnds part), the gate shapes (a
+/// that wakes the parent inline, an end that arrives before its correlation), the gate shapes (a
 /// Busy-subtype gate, a gate with a timer, a gate behind an S SubFlow, a gate inside an S SubFlow, a broken gate),
 /// the operations that race a wake (cancel, updateData, many parents at once) and the authoring the publish refuses.
 /// </summary>
@@ -20,6 +20,9 @@ public partial class SubProcessFanInLabTests
     private const string ThrowingParent = "spf-throwing-parent";
     private const string AllChildrenParent = "spf-all-children-parent";
     private const string Grandparent = "spf-grandparent";
+
+    /// <summary>An end retried because its correlation was not written yet waits out the Inbox backoff.</summary>
+    private static readonly TimeSpan RetriedEndTimeout = TimeSpan.FromSeconds(150);
 
     // ── delivery paths ──────────────────────────────────────────────────────
 
@@ -36,6 +39,24 @@ public partial class SubProcessFanInLabTests
 
         await WaitForInstanceStateAsync(Parent, parentId, "spf-collected", timeout: GateTimeout);
         Assert.Equal(1, (await TransitionIdsAsync(Parent, parentId)).Count(t => t == "all-done"));
+    }
+
+    [Fact]
+    public async Task ChildrenThatEndInsideTheirOwnStart_StillOpenTheGate()
+    {
+        // Started synchronously, spf-instant-child runs to its end inside its own start — before the parent's
+        // SubProcess task wrote the correlation. That end is retried instead of acknowledged (log 10287), so the
+        // correlation closes once it exists and the gate counts it.
+        var items = new[] { "c1", "c2", "c3" }.Select(id => new { id, flow = InstantChild }).ToList();
+        var parentId = await StartAsync(AllChildrenParent, new { items, expected = items.Count, childSync = true });
+
+        await WaitForInstanceStateAsync(AllChildrenParent, parentId, "spf-collected", timeout: RetriedEndTimeout);
+        Assert.Equal(1, (await TransitionIdsAsync(AllChildrenParent, parentId)).Count(t => t == "all-done"));
+        foreach (var item in items)
+        {
+            var child = await ResolveChildAsync(parentId, item.id, InstantChild);
+            await WaitForInstanceStateAsync(InstantChild, child, "spf-finished", timeout: GateTimeout);
+        }
     }
 
     // ── gate shapes ─────────────────────────────────────────────────────────
