@@ -75,6 +75,7 @@ public class DbCostLabTests : WorkflowTestBase
         await counter.EnsureReachableAsync();
 
         var spec = Specs[row];
+        await AssertPublishedAsync(row);
         await RunScenarioAsync(row); // warm-up, not measured
 
         var samples = new List<Sample>();
@@ -92,6 +93,57 @@ public class DbCostLabTests : WorkflowTestBase
         _output.WriteLine($"instances: {string.Join(", ", samples[^1].InstanceIds)} · table: {DbCostTable.MarkdownPath}");
 
         DbCostCeilings.AssertWithin(row, result);
+    }
+
+    /// <summary>Flows each row starts, children included (their JSON lives in core/Workflows/dbcost-lab/).</summary>
+    private static readonly IReadOnlyDictionary<string, string[]> RowFlows = new Dictionary<string, string[]>
+    {
+        ["subflow"] = [SubFlowParent, "dbcost-subflow-child"],
+        ["subprocess-sync"] = [SubProcessParent, "dbcost-subprocess-quick", SubProcessLater],
+        ["subprocess-later"] = [SubProcessParent, "dbcost-subprocess-quick", SubProcessLater],
+        ["subprocess-later-callback"] = [SubProcessParent, "dbcost-subprocess-quick", SubProcessLater],
+    };
+
+    private static readonly SemaphoreSlim PublishGate = new(1, 1);
+    private static readonly Dictionary<string, string?> PublishVerdicts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Fails the row with the runtime's own publish error when one of its flows was rejected. The SDK's
+    /// <c>LocalDomainPublisher</c> only prints <c>[DomainPublisher] FAIL …</c> to the console and goes on, so a
+    /// rejected component otherwise surfaces much later as a start 404 <c>Cache:300001</c>. Re-publishing the
+    /// committed JSON answers 409 when it is already stored (fine), 2xx when the SDK's upload did not land
+    /// (then <c>publish/completed</c> is called), and the validation error when it is invalid.
+    /// </summary>
+    private async Task AssertPublishedAsync(string row)
+    {
+        var flows = RowFlows.TryGetValue(row, out var list) ? list : [Specs[row].Flow];
+        await PublishGate.WaitAsync();
+        try
+        {
+            var published = false;
+            foreach (var flow in flows)
+            {
+                if (!PublishVerdicts.ContainsKey(flow))
+                {
+                    var path = Path.Combine(Path.GetDirectoryName(DbCostCeilings.FilePath)!, "..", "..", "..", "..",
+                        "core", "Workflows", "dbcost-lab", $"{flow}.json");
+                    var (status, body) = await SendRawJsonAsync(HttpMethod.Post, "api/v1/definitions/publish",
+                        await File.ReadAllTextAsync(path));
+                    published |= (int)status is >= 200 and < 300;
+                    PublishVerdicts[flow] = (int)status < 300 || status == HttpStatusCode.Conflict
+                        ? null
+                        : $"{(int)status} {body}";
+                }
+
+                Assert.True(PublishVerdicts[flow] is null, $"{flow} is not publishable — {PublishVerdicts[flow]}");
+            }
+
+            if (published) await SendRawAsync(HttpMethod.Post, "api/v1/definitions/publish/completed", new { });
+        }
+        finally
+        {
+            PublishGate.Release();
+        }
     }
 
     // ── scenarios ────────────────────────────────────────────────────────────
@@ -313,7 +365,7 @@ public sealed record Sample(DbSpanCounts Counts, int? DataRows, int? TaskRows, s
 /// <summary>The aggregated row (median per column over the measured rounds).</summary>
 public sealed record RowResult(
     string Row, RowSpec Spec, IReadOnlyDictionary<string, int> ByName, int Other, int Total,
-    int? DataRows, int? TaskRows, int Queue, int Traces, bool Settled, int Rounds)
+    int? DataRows, int? TaskRows, int Queue, int Traces, bool Settled, int Rounds, IReadOnlyList<int> TotalPerRound)
 {
     /// <summary>Column value by ceiling key: a span name, <c>total</c>, <c>other</c>, <c>dataRows</c>, <c>taskRows</c>, <c>queue</c>.</summary>
     public int? Column(string key) => key switch
@@ -341,10 +393,10 @@ public static class DbCostTable
     public static string JsonPath => Path.Combine(Directory, "dbcost-table.json");
 
     public const string Header =
-        "| row | flow | call | hops | tasks | SELECT | UPDATE | INSERT | Query | LockAndReadHead | InsertInstanceData | other Db.* | total | InstancesData rows | InstanceTasks rows | queue Db.* (window) | traces |";
+        "| row | flow | call | hops | tasks | SELECT | UPDATE | INSERT | Query | LockAndReadHead | InsertInstanceData | other Db.* | total | InstancesData rows | InstanceTasks rows | queue Db.* (window) | traces | total per round |";
 
     private const string Rule =
-        "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|";
+        "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|";
 
     public static RowResult Record(string row, RowSpec spec, IReadOnlyList<Sample> samples, string openObserve, string runtime)
     {
@@ -358,7 +410,7 @@ public static class DbCostTable
             samples.Any(s => s.TaskRows is null) ? null : Median(samples.Select(s => s.TaskRows!.Value)),
             Median(samples.Select(s => s.Counts.QueueInWindow)),
             Median(samples.Select(s => s.Counts.Traces)),
-            samples.All(s => s.Counts.Settled), samples.Count);
+            samples.All(s => s.Counts.Settled), samples.Count, samples.Select(s => s.Counts.Total).ToList());
 
         lock (Gate)
         {
@@ -369,7 +421,7 @@ public static class DbCostTable
                 Results.Values.OrderBy(r => Order(r.Row)).Select(r => new
                 {
                     r.Row, r.Spec.Flow, r.Spec.Call, r.Spec.Hops, r.Spec.Tasks, spans = r.ByName, r.Other, r.Total,
-                    r.DataRows, r.TaskRows, queueInWindow = r.Queue, r.Traces, r.Settled, r.Rounds,
+                    r.DataRows, r.TaskRows, queueInWindow = r.Queue, r.Traces, r.Settled, r.Rounds, r.TotalPerRound,
                 }),
                 new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         }
@@ -383,7 +435,7 @@ public static class DbCostTable
         string Rows(int? v) => v?.ToString() ?? "n/a";
         return $"| {r.Row}{(r.Settled ? "" : " ⚠ unsettled")} | {r.Spec.Flow} | {r.Spec.Call} | {r.Spec.Hops} | {r.Spec.Tasks} | " +
                $"{N("Db.SELECT")} | {N("Db.UPDATE")} | {N("Db.INSERT")} | {N("Db.Query")} | {N("Db.LockAndReadHead")} | " +
-               $"{N("Db.InsertInstanceData")} | {r.Other} | **{r.Total}** | {Rows(r.DataRows)} | {Rows(r.TaskRows)} | {r.Queue} | {r.Traces} |";
+               $"{N("Db.InsertInstanceData")} | {r.Other} | **{r.Total}** | {Rows(r.DataRows)} | {Rows(r.TaskRows)} | {r.Queue} | {r.Traces} | {string.Join(" / ", r.TotalPerRound)} |";
     }
 
     private static string Render(string openObserve, string runtime)

@@ -48,8 +48,13 @@ def task_ref(key):
     return {"key": key, "domain": DOMAIN, "flow": "sys-tasks", "version": VERSION}
 
 
-def step(order, n):
-    return {"order": order, "task": task_ref("dbcost-script"), "mapping": code(f"DbcostStep{n}Mapping.csx")}
+def step(order, n, variable_key=None):
+    task = {"order": order, "task": task_ref("dbcost-script"), "mapping": code(f"DbcostStep{n}Mapping.csx")}
+    if variable_key:
+        # Same-order (parallel) tasks of one task key must file their responses under distinct keys,
+        # or publish rejects the flow (App:900006).
+        task["variableKey"] = variable_key
+    return task
 
 
 def subprocess_task(mapping):
@@ -131,7 +136,7 @@ flows = [
 
     workflow("dbcost-five-tasks", "F", "t-ready", [
         state("t-ready", 1, transitions=[manual("go", "t-next", [
-            step(1, 1), step(2, 2), step(2, 3), step(3, 4), step(4, 5),
+            step(1, 1), step(2, 2, "step2"), step(2, 3, "step3"), step(3, 4), step(4, 5),
         ])]),
         rest_then_finish("t-next", "t-done"),
         state("t-done", 3, 1),

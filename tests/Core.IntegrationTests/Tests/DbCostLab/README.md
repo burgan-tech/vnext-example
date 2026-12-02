@@ -66,6 +66,7 @@ printed to the test output.
 | `InstancesData rows` / `InstanceTasks rows` | Rows the measured instances **ended with** (lifetime, setup start included), from `GET …/data/history` and `GET …/functions/tasks` — summed over parent + SubProcess child; the SubFlow child is not counted (its id is not exposed after it finishes). `n/a` = the runtime has no such read |
 | `queue Db.* (window)` | `Db.*` spans in the window of traces rooted in `POST /job/{jobName}`, `Inbox.Process`, `Outbox.Process`, `POST events/*` that are not attributed above: job claim/finish, inbox and outbox bookkeeping. Those traces carry no instance tag, so this is **window-scoped** — exact only while nothing else runs on the runtime |
 | `traces` | Traces counted (request trace + asynchronous continuations) |
+| `total per round` | `total` of each measured round; the `total` column is their median |
 
 `⚠ unsettled` after a row name = the bounded wait ended before two reads agreed; treat the row as a
 lower bound.
@@ -79,13 +80,15 @@ column, and the test fails when a measured value is above it (values below are i
 { "manual-hop": { "total": 6, "Db.UPDATE": 2, "dataRows": 2 } }
 ```
 
-Keys: any `Db.*` span name, `total`, `other`, `dataRows`, `taskRows`, `queue`. The file is committed
-**empty**; the coordinator fills it from the baseline run. The row is written to the table before the
+Keys: any `Db.*` span name, `total`, `other`, `dataRows`, `taskRows`, `queue`. The committed file
+holds the 2026-12-02 baseline (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
+phase brings a number down. The row is written to the table before the
 ceiling is checked, so a breach still records its numbers.
 
 ## When OpenObserve is missing
 
-Every row **skips** (never fails, never passes silently) when OpenObserve does not answer an
+Before measuring, each row re-publishes its own flows and **fails** with the runtime's publish error
+when one is rejected (the SDK's publisher only logs it). Every row **skips** (never fails, never passes silently) when OpenObserve does not answer an
 authenticated search, rejects the credentials, has no `vnext` stream, or returns no span for the test's
 own request trace within the bounded wait (runtime not exporting to it). The skip reason names which.
 
@@ -120,5 +123,48 @@ VNEXT_BASE_URL=http://localhost:4201 dotnet test tests/Core.IntegrationTests --f
 
 ## Results
 
-Not run yet — pending the coordinator's baseline run on a locally built runtime (2026-12-02: built
-clean, runtime down at the time of writing).
+### Baseline — 2026-12-02, vnext `master` @ `b1a03a70`
+
+Locally built `core` runtime (`http://localhost:4201`, fresh database `vNext_dbcost0`, system package
+published), OpenObserve reachable, nothing else running on the runtime (the queue column is exact).
+`DBCOST_ROUNDS=3` after one warm-up; 11/11 passed. Every row gave the same total in all three rounds
+except `subflow` (42 / 41 / 42).
+
+| row | flow | call | hops | tasks | SELECT | UPDATE | INSERT | Query | LockAndReadHead | InsertInstanceData | other Db.* | total | InstancesData rows | InstanceTasks rows | queue Db.* (window) | traces | total per round |
+|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|
+| start-sync | dbcost-manual-hop | POST start?sync=true | 1 | 0 | 1 | 3 | 2 | 0 | 1 | 1 | 0 | **8** | 1 | 0 | 0 | 1 | 8 / 8 / 8 |
+| start-async | dbcost-manual-hop | POST start?sync=false | 1 | 0 | 7 | 4 | 4 | 0 | 2 | 1 | 0 | **18** | 1 | 0 | 3 | 1 | 18 / 18 / 18 |
+| manual-hop | dbcost-manual-hop | PATCH go (1 task) | 1 | 1 | 3 | 4 | 2 | 0 | 2 | 1 | 0 | **12** | 2 | 1 | 0 | 1 | 12 / 12 / 12 |
+| auto-chain | dbcost-auto-chain | PATCH go + 3 auto hops | 4 | 0 | 3 | 10 | 4 | 0 | 1 | 0 | 0 | **18** | 1 | 0 | 0 | 1 | 18 / 18 / 18 |
+| five-tasks | dbcost-five-tasks | PATCH go (5 tasks, 2 parallel) | 1 | 5 | 3 | 4 | 6 | 0 | 6 | 5 | 0 | **24** | 6 | 5 | 0 | 1 | 24 / 24 / 24 |
+| subflow | dbcost-subflow-parent | PATCH go → SubFlow S child finishes on its own | 4 | 0 | 17 | 12 | 8 | 0 | 3 | 2 | 0 | **42** | 2 | 0 | 8 | 5 | 42 / 41 / 42 |
+| subprocess-sync | dbcost-subprocess-parent | PATCH go-sync → SubProcess child finishes in the hop | 3 | 1 | 14 | 8 | 7 | 0 | 3 | 2 | 0 | **34** | 3 | 1 | 4 | 3 | 34 / 34 / 34 |
+| subprocess-later | dbcost-subprocess-parent | PATCH go-later → SubProcess child rests Active | 2 | 1 | 5 | 6 | 5 | 0 | 3 | 2 | 0 | **21** | 3 | 1 | 0 | 1 | 21 / 21 / 21 |
+| subprocess-later-callback | dbcost-subprocess-later | PATCH child finish → parent receives completion | 1 | 0 | 9 | 4 | 2 | 0 | 1 | 0 | 0 | **16** | 3 | 1 | 4 | 3 | 16 / 16 / 16 |
+| history-none | dbcost-history-none | POST start?sync=true (history: none, 2 onEntry tasks) | 2 | 2 | 4 | 3 | 1 | 0 | 1 | 1 | 0 | **10** | 1 | 0 | 0 | 1 | 10 / 10 / 10 |
+| history-full | dbcost-history-full | POST start?sync=true (same shape, full history) | 2 | 2 | 2 | 5 | 5 | 0 | 3 | 3 | 0 | **18** | 3 | 2 | 0 | 1 | 18 / 18 / 18 |
+
+Readings worth carrying into the phases:
+
+- One manual hop with one task: 12 commands, 2 data-write rounds (`LockAndReadHead`) — the start's
+  row and the task output's row.
+- Every further automatic hop costs ~2 commands (`auto-chain` 18 for 4 hops vs `manual-hop` 12 for one
+  hop + one task); a task-less hop writes no data row.
+- `five-tasks`: one hop, **5 data rows** (one per task output, D2 makes it 1) and 6 write rounds.
+- `history-none` 10 vs `history-full` 18 for the same shape: the "collect, write once" buffer saves
+  8 commands and 2 data rows on a 2-hop, 2-task start.
+- `start-async` costs 10 more than `start-sync` (18 vs 8, +6 `SELECT`) plus 3 queue commands (job row).
+- SubFlow / SubProcess rows also pay queue bookkeeping (4–8 commands) that is not instance-attributable.
+
+`dbcost-ceilings.json` holds this baseline for `total` (highest round), `dataRows` and `taskRows`; a
+later phase may only go down. The queue column is deliberately not capped.
+
+### Fixture history
+
+The first baseline attempt (same runtime) measured 10/11 rows: `dbcost-five-tasks` was never stored —
+publish answered 400 `App:900006` because its two order-2 tasks (same key `dbcost-script`, no
+`variableKey`) both filed their response under `dbcostScript`. The generator now gives them
+`variableKey` `step2` / `step3` (still 1.0.0: the rejected version was never stored). The SDK's
+`LocalDomainPublisher` only prints `[DomainPublisher] FAIL …` to the console, so the rejection surfaced
+as a start 404 `Cache:300001`; each row now re-publishes its own flows first and fails with the
+runtime's publish error instead (409 = already stored).
