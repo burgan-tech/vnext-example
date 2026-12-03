@@ -1,0 +1,58 @@
+{
+  "collection": {
+    "name": "gate-race",
+    "description": "Delayed backends for the gate-race integration scenario (stranded parked-gate race, vnext single-commit hop Phase 2, PR #1395)",
+    "color": "#ef4444"
+  },
+  "folders": [],
+  "mocks": [
+    {
+      "httpMethod": "GET",
+      "route": "api/gate-race/delay-800/slow",
+      "queryString": null,
+      "requestBody": "",
+      "statusCode": 200,
+      "responseBody": "{\n  \"slow\": true,\n  \"delayMs\": 800\n}",
+      "contentType": "application/json",
+      "description": "gate-race-data's to-b task: answers {slow:true} after 800 ms, long enough for the test's set-flag updateData to commit while the hop is in flight. Delay is mock-level (rules carry none), so each delay is its own route; MockLab matches by PREFIX, so no route here is a prefix of another. A running MockLab skips a collection it already has: GateRaceLab loads missing mocks through POST /_admin/mocks, a clean start imports this file.",
+      "delayMs": 800,
+      "isActive": true,
+      "isSequential": false,
+      "folderIndex": null,
+      "rules": [],
+      "sequenceItems": []
+    },
+    {
+      "httpMethod": "GET",
+      "route": "api/gate-race/delay-300/slow",
+      "queryString": null,
+      "requestBody": "",
+      "statusCode": 200,
+      "responseBody": "{\n  \"slow\": true,\n  \"delayMs\": 300\n}",
+      "contentType": "application/json",
+      "description": "gate-race-state's to-b task: answers {slow:true} after 300 ms, so the chain commits b and parks before the updateData's own task returns. Delay is mock-level (rules carry none), so each delay is its own route; MockLab matches by PREFIX, so no route here is a prefix of another. A running MockLab skips a collection it already has: GateRaceLab loads missing mocks through POST /_admin/mocks, a clean start imports this file.",
+      "delayMs": 300,
+      "isActive": true,
+      "isSequential": false,
+      "folderIndex": null,
+      "rules": [],
+      "sequenceItems": []
+    },
+    {
+      "httpMethod": "GET",
+      "route": "api/gate-race/flag-800/flag",
+      "queryString": null,
+      "requestBody": "",
+      "statusCode": 200,
+      "responseBody": "{\n  \"flag\": true\n}",
+      "contentType": "application/json",
+      "description": "gate-race-state's set-flag updateData task: answers {flag:true} after 800 ms, so the updateData writes its data after the chain parked at b. Delay is mock-level (rules carry none), so each delay is its own route; MockLab matches by PREFIX, so no route here is a prefix of another. A running MockLab skips a collection it already has: GateRaceLab loads missing mocks through POST /_admin/mocks, a clean start imports this file.",
+      "delayMs": 800,
+      "isActive": true,
+      "isSequential": false,
+      "folderIndex": null,
+      "rules": [],
+      "sequenceItems": []
+    }
+  ]
+}
