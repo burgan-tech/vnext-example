@@ -25,6 +25,13 @@ namespace Core.IntegrationTests.Tests.ErrorBoundaryLab;
 /// <c>zone-secured</c> carries the grant, not the workflow root, so starting an instance and firing
 /// the case stay open to everyone while only the reads of a faulted instance are role-bound.
 /// </para>
+/// <para>
+/// Since the single-commit hop (vnext Phase 3, failure = discard) a faulted hop rests at its SOURCE
+/// state, so a failure on <c>zone-secured</c>'s onEntry would leave the instance in the ungated
+/// <c>ready</c> and authorize would admit everyone. The fixture (1.2.1) therefore faults on the
+/// automatic transition OUT of <c>zone-secured</c>: the case hop commits the instance into the gated
+/// state, the next hop aborts and is discarded, and the instance rests Faulted in <c>zone-secured</c>.
+/// </para>
 /// </remarks>
 public class SecuredIncidentsTests : ErrorBoundaryLabTestBase
 {
@@ -35,6 +42,10 @@ public class SecuredIncidentsTests : ErrorBoundaryLabTestBase
     {
         var instanceId = await RunCaseAsync(Workflow, "case-secured", roles: ViewerRole);
         await WaitUntilFaultedAsync(Workflow, instanceId, ViewerRole);
+
+        // The protected state is where the faulted instance rests — otherwise the authorize check below
+        // would be asked about an ungated state and prove nothing.
+        Assert.Equal("zone-secured", (await GetInstanceStateAsync(Workflow, instanceId, ViewerRole)).State);
 
         var authorizeUrl = $"api/v1/core/workflows/{Workflow}/instances/{instanceId}/functions/authorize?queryRoles=true";
         var (roleLess, roleLessBody) = await SendRawAsync(HttpMethod.Get, authorizeUrl, headers: Headers());

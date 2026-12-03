@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerates the history-none-lab workflow JSON files (vnext#1006).
 
-Four flows pin `attributes.history: "none"` — a one-shot flow that writes no transition or task
+Five flows pin `attributes.history: "none"` — a one-shot flow that writes no transition or task
 history and a single, buffered InstancesData row:
 
 * hn-oneshot — `history: none`. hn-collect runs a seed task (order 1), the same script task twice
@@ -11,9 +11,14 @@ history and a single, buffered InstancesData row:
 * hn-stuck — `history: none`. hn-gate's only automatic transitions never fire, so the stage rests at
   a non-Finish state: the runtime faults it (incident Instance:100046) and writes the buffered data.
 * hn-fault (1.0.1) — `history: none`. hn-boom's task throws and its task-level error boundary aborts
-  (action 0): the instance faults with its buffered data written, and retry answers 409
-  (Instance:100045). Without the boundary a task's business error does NOT fault — the flow continues
-  with its automatic transitions (1.0.0 completed for that reason).
+  (action 0): the instance faults and retry answers 409 (Instance:100045). Without the boundary a
+  task's business error does NOT fault — the flow continues with its automatic transitions (1.0.0
+  completed for that reason). The fault is in the START hop: since the single-commit hop (vnext
+  Phase 3, failure = discard) that hop persists nothing — the instance rests Faulted at `$start` with
+  no data row.
+* hn-fault-late — `history: none`. hn-seed runs the seed task (a completed hop), a default automatic
+  transition moves to hn-boom, whose task throws and aborts: the faulted hop is discarded, the
+  completed hop's buffered data is written as the one row, the instance rests Faulted at hn-seed.
 * hn-full-control — hn-oneshot's shape without `history`: still writes full history.
 
 Edit ./src/*.csx and re-run — never hand-edit the base64 blob.
@@ -136,10 +141,21 @@ fault = envelope("hn-fault", ["history-none", "fault"], "History None Lab task f
 ])
 fault["version"] = "1.0.1"
 
+fault_late = envelope("hn-fault-late", ["history-none", "fault"], "History None Lab fault after a completed hop",
+                      "hn-seed", [
+    state("hn-seed", 2, "Seed (completed hop)",
+          [auto("auto-boom", "hn-boom", "Auto to boom")],
+          on_entries=[entry(1, "HnSeedMapping.csx")]),
+    state("hn-boom", 2, "Boom (task throws, boundary aborts)",
+          [auto("auto-done", "hn-done", "Auto to done")],
+          on_entries=[entry(1, "HnThrowMapping.csx", abort=True)]),
+    state("hn-done", 3, "Done (unreachable at runtime)"),
+])
+
 control = envelope("hn-full-control", ["full-history-control"], "History None Lab full-history control",
                    "hn-collect", oneshot_states(), history=None)
 
-for doc in (oneshot, stuck, fault, control):
+for doc in (oneshot, stuck, fault, fault_late, control):
     path = ROOT / f"{doc['key']}.json"
     path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {path.name}")

@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "core",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "tags": [
     "integration-test",
     "error-boundary-lab",
@@ -98,7 +98,7 @@
           "process": {
             "key": "eb-sf-mid",
             "domain": "core",
-            "version": "1.2.0",
+            "version": "1.2.1",
             "flow": "sys-flows"
           },
           "mapping": {

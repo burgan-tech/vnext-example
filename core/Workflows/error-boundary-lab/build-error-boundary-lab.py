@@ -78,7 +78,11 @@ ROOT = Path(__file__).resolve().parent
 #         httpAttempts is how the retry tests prove a recovery without reading MockLab's logs.
 # 1.2.0 — eb-sf-root carries an incident probe on its boundary transition and error-end OnEntry
 #         (context.Incident as a mapping sees it while the root handles a subflow fault).
-VERSION = "1.2.0"
+# 1.2.1 — single-commit hop Phase 3 (failure = discard): zone-secured's failing task moved from its
+#         onEntry to an automatic transition out of it, so the case hop commits the instance INTO the
+#         queryRoles-gated state and only the next hop faults (a faulted hop rests at its source
+#         state); new case-discard (marker task, then an aborting task) pins discard + retry re-run.
+VERSION = "1.2.1"
 
 VIEWER_ROLE = "eb-lab.viewer"
 
@@ -222,6 +226,13 @@ LAB_CASES = [
     transition("case-state-notify", "zone-state-notify", "State-level notify"),
     transition("case-precedence-task-over-state", "zone-precedence", "Task level beats state level"),
     transition("case-secured", "zone-secured", "Faults inside a queryRoles-gated state"),
+    transition(
+        # A marker task that succeeds, then an aborting task, in ONE hop. Failure = discard: the
+        # instance rests at `ready` with the pre-hop data (no marker key), both task rows stay on the
+        # journal, and a retry (body shouldFail=false) re-runs the marker too, not only the failed task.
+        "case-discard", "landed", "Hop discard: marker, then abort",
+        [hook(1, "eb-marker-script-task", MARKER_MAPPING),
+         hook(2, "eb-script-fail-task", SCRIPT_MAPPING, [{"action": 0, "priority": 999}])]),
     # Boundary targets reachable from the hub.
     transition("to-rolled-back", "rolled-back", "Boundary target: rolled back"),
     transition("to-notified-from-ready", "notified", "Boundary target: notified"),
@@ -248,8 +259,15 @@ LAB_STATES = [
     state(
         # queryRoles here (not on the workflow root) so starting and firing the case stay open while
         # every READ of this instance — state function and the incident history — is gated.
+        # The failing task sits on the automatic transition OUT of the state (1.2.1): the case hop
+        # commits the instance into zone-secured, the next hop faults and is discarded, so the instance
+        # rests Faulted HERE — on an onEntry it would rest back at `ready` (failure = discard).
         "zone-secured", "Zone: reads gated by queryRoles",
-        entries=[hook(1, "eb-script-fail-task", SCRIPT_MAPPING, [{"action": 0, "priority": 999}])],
+        transitions=[dict(
+            transition("secured-fail", "landed", "Automatic hop out of the gated zone; its task aborts",
+                       [hook(1, "eb-script-fail-task", SCRIPT_MAPPING, [{"action": 0, "priority": 999}])],
+                       trigger=1),
+            rule=code("EbAlwaysTrueRule.csx"))],
         query_roles=[{"role": VIEWER_ROLE, "grant": "allow"}],
     ),
     terminal("landed", "Landed (the case ran to the end)", 1),

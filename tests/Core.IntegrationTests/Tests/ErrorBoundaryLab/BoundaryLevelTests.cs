@@ -82,10 +82,14 @@ public class BoundaryLevelTests : ErrorBoundaryLabTestBase
         var instanceId = await RunCaseAsync(Workflow, "case-precedence-task-over-state");
         await WaitUntilFaultedAsync(Workflow, instanceId);
 
+        // The abort is in zone-precedence's onEntry. Since the single-commit hop (vnext Phase 3,
+        // failure = discard) the faulted hop persists nothing: the instance rests at the hop's SOURCE
+        // state, while the incident still names the state whose task failed.
         var (state, _) = await GetInstanceStateAsync(Workflow, instanceId);
-        Assert.Equal("zone-precedence", state);
+        Assert.Equal("ready", state);
 
         var incident = BoundaryIncident(await GetIncidentItemsAsync(Workflow, instanceId));
+        Assert.Equal("zone-precedence", Text(incident, "state"));
         Assert.Equal("Task", Text(incident, "boundaryLevel"));
         Assert.Equal("Abort", Text(incident, "boundaryAction"));
     }

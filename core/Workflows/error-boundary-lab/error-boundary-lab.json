@@ -3,7 +3,7 @@
   "flow": "sys-flows",
   "flowVersion": "1.0.0",
   "domain": "core",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "tags": [
     "integration-test",
     "error-boundary-lab",
@@ -519,6 +519,54 @@
             "onExecutionTasks": []
           },
           {
+            "key": "case-discard",
+            "target": "landed",
+            "triggerType": 0,
+            "versionStrategy": "Patch",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Hop discard: marker, then abort"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "eb-marker-script-task",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/EbMarkerMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIFJ1bnMgYXMgdGhlIFNFQ09ORCB0YXNrIG9mIGEgaG9vayB3aG9zZSBmaXJzdCB0YXNrIGZhaWxlZCB1bmRlciBhIGNvbnRpbnVlLXN0eWxlIGJvdW5kYXJ5Ci8vLyAoPGM+aWdub3JlPC9jPiAvIDxjPmxvZzwvYz4pIG9yIHVuZGVyIG5vIGJvdW5kYXJ5IGF0IGFsbC4KLy8vIDxwYXJhPgovLy8gSXRzIG9ubHkgam9iIGlzIHRvIHN0YW1wIDxjPm1hcmtlckFmdGVyRmFpbHVyZTwvYz4uIFdoZXRoZXIgdGhhdCBrZXkgYXBwZWFycyBpbiBpbnN0YW5jZSBkYXRhCi8vLyBhbnN3ZXJzIGEgcXVlc3Rpb24gbm8gc3RhdHVzIG9yIHN0YXRlIGNhbjogYWZ0ZXIgYSBjb250aW51ZS1zdHlsZSBvdXRjb21lLCBkb2VzIHRoZSBydW50aW1lIHJ1bgovLy8gdGhlIFJFU1Qgb2YgdGhlIGhvb2ssIG9yIGRvZXMgaXQgc3RvcCBhdCB0aGUgZmFpbGVkIHRhc2sgYW5kIGNvbnRpbnVlIHRoZSBwaXBlbGluZT8gVGhlIHRlc3RzCi8vLyBhc3NlcnQgdGhlIG1lYXN1cmVkIGFuc3dlci4KLy8vIDwvcGFyYT4KLy8vIDwvc3VtbWFyeT4KcHVibGljIGNsYXNzIEViTWFya2VyTWFwcGluZyA6IFNjcmlwdEJhc2UsIElNYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBJbnB1dEhhbmRsZXIoV29ya2Zsb3dUYXNrIHRhc2ssIFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSgpKTsKICAgIH0KCiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gT3V0cHV0SGFuZGxlcihTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgZHluYW1pYyByZXN1bHQgPSBuZXcgRXhwYW5kb09iamVjdCgpOwogICAgICAgIHZhciB0YXJnZXQgPSAoSURpY3Rpb25hcnk8c3RyaW5nLCBvYmplY3Q+KXJlc3VsdDsKICAgICAgICB0YXJnZXRbIm1hcmtlckFmdGVyRmFpbHVyZSJdID0gdHJ1ZTsKICAgICAgICB0YXJnZXRbIm1hcmtlckFmdGVyRmFpbHVyZUF0Il0gPSBEYXRlVGltZS5VdGNOb3cuVG9TdHJpbmcoIm8iKTsKCiAgICAgICAgTG9nSW5mb3JtYXRpb24oIkViTWFya2VyTWFwcGluZzogbWFya2VyIHN0YW1wZWQg4oCUIHRoZSBob29rIGNvbnRpbnVlZCBwYXN0IHRoZSBmYWlsZWQgdGFzayIpOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlIHsgRGF0YSA9IHJlc3VsdCB9KTsKICAgIH0KfQo="
+                }
+              },
+              {
+                "order": 2,
+                "task": {
+                  "key": "eb-script-fail-task",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/EbScriptFailMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIERlbGliZXJhdGUsIGNhbGxlci1jb250cm9sbGVkIHRhc2sgZmFpbHVyZSDigJQgdGhlIGxhYidzIGZhaWx1cmUgaW5qZWN0b3IgdGhhdCBuZWVkcyBubyBNb2NrTGFiLgovLy8gPHBhcmE+Ci8vLyBUaHJvd3MgZnJvbSA8Yz5PdXRwdXRIYW5kbGVyPC9jPiB1bmxlc3MgaW5zdGFuY2UgZGF0YSBjYXJyaWVzIDxjPnNob3VsZEZhaWw6IGZhbHNlPC9jPi4gVGhlCi8vLyBydW50aW1lIHdyYXBzIHRoZSBleGNlcHRpb24gYXMgYW4gaW5mcmFzdHJ1Y3R1cmUtbGV2ZWwgdGFzayBlcnJvciwgc28gdGhlIGluY2lkZW50IGl0IHByb2R1Y2VzCi8vLyByZWFkcyA8Yz5lcnJvckNvZGUgPSBUYXNrOlNjcmlwdDp7dGFza0tleX06NTAwPC9jPiwgPGM+c3RhdHVzQ29kZSA9IDUwMDwvYz4sCi8vLyA8Yz5lcnJvckxheWVyID0gIlRhc2siPC9jPi4KLy8vIDwvcGFyYT4KLy8vIDxwYXJhPgovLy8gVGhlIGZsYWcgaXMgcmVhZCBmcm9tIElOU1RBTkNFIERBVEEsIG5vdCBmcm9tIDxjPmNvbnRleHQuQm9keTwvYz46IGluIGFuIE91dHB1dEhhbmRsZXIKLy8vIDxjPkJvZHk8L2M+IGlzIHRoZSB0YXNrJ3Mgb3duIHJlc3BvbnNlLCB3aGlsZSBhIHRyYW5zaXRpb24gcGF5bG9hZCAoaW5jbHVkaW5nIHRoZSBib2R5IG9mCi8vLyA8Yz5QT1NUIC4uLi9pbnN0YW5jZXMve2lkfS9yZXRyeTwvYz4pIGlzIG1lcmdlZCBpbnRvIGluc3RhbmNlIGRhdGEgYnkKLy8vIDxjPkNyZWF0ZVRyYW5zaXRpb25SZWNvcmRTdGVwPC9jPiAob3JkZXIgMjApIGJlZm9yZSBPbkV4ZWN1dGUgKDMwKSBydW5zLiBUaGF0IGlzIHdoYXQgbGV0cyBhCi8vLyByZXRyeSBmbGlwIHRoZSBvdXRjb21lOiByZXRyeWluZyB3aXRoIDxjPnsiYXR0cmlidXRlcyI6eyJzaG91bGRGYWlsIjpmYWxzZX19PC9jPiBtYWtlcyB0aGUgdmVyeQovLy8gc2FtZSB0YXNrIHN1Y2NlZWQuCi8vLyA8L3BhcmE+Ci8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBFYlNjcmlwdEZhaWxNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICBpZiAoU2hvdWxkRmFpbChjb250ZXh0KSkKICAgICAgICB7CiAgICAgICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiBmYWlsaW5nIGRlbGliZXJhdGVseSAoc2hvdWxkRmFpbCBpcyBub3QgZmFsc2UpIik7CiAgICAgICAgICAgIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKAogICAgICAgICAgICAgICAgImVycm9yLWJvdW5kYXJ5LWxhYjogZGVsaWJlcmF0ZSBzY3JpcHQgZmFpbHVyZSAoc2V0IHNob3VsZEZhaWw9ZmFsc2UgdG8gcmVjb3ZlcikiKTsKICAgICAgICB9CgogICAgICAgIGR5bmFtaWMgcmVzdWx0ID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICB2YXIgdGFyZ2V0ID0gKElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PilyZXN1bHQ7CiAgICAgICAgLy8gRGVsdGEtb25seTogdGhlIHdyaXRlIHNlcnZpY2UgbWVyZ2VzIHRoaXMgaW50byB0aGUgREIgaGVhZCB1bmRlciB0aGUgcGVyLWluc3RhbmNlIGxvY2suCiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWQiXSA9IHRydWU7CiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWRBdCJdID0gRGF0ZVRpbWUuVXRjTm93LlRvU3RyaW5nKCJvIik7CgogICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiByZWNvdmVyZWQgKHNob3VsZEZhaWw9ZmFsc2UpIik7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UgeyBEYXRhID0gcmVzdWx0IH0pOwogICAgfQoKICAgIHByaXZhdGUgc3RhdGljIGJvb2wgU2hvdWxkRmFpbChTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgdmFyIGRhdGEgPSBjb250ZXh0Lkluc3RhbmNlPy5EYXRhIGFzIElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PjsKICAgICAgICBpZiAoZGF0YSA9PSBudWxsIHx8ICFkYXRhLlRyeUdldFZhbHVlKCJzaG91bGRGYWlsIiwgb3V0IHZhciByYXcpIHx8IHJhdyA9PSBudWxsKQogICAgICAgIHsKICAgICAgICAgICAgLy8gQWJzZW50IGZsYWcgbWVhbnMgImZhaWwiIHNvIGEgY2FzZSB0aGF0IG5ldmVyIHNldHMgaXQgc3RpbGwgZXhlcmNpc2VzIHRoZSBib3VuZGFyeS4KICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfQoKICAgICAgICByZXR1cm4gIWJvb2wuVHJ5UGFyc2UocmF3LlRvU3RyaW5nKCksIG91dCB2YXIgcGFyc2VkKSB8fCBwYXJzZWQ7CiAgICB9Cn0K"
+                },
+                "errorBoundary": {
+                  "onError": [
+                    {
+                      "action": 0,
+                      "priority": 999
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
             "key": "to-rolled-back",
             "target": "rolled-back",
             "triggerType": 0,
@@ -678,31 +726,49 @@
         ],
         "view": null,
         "subFlow": null,
-        "onEntries": [
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
           {
-            "order": 1,
-            "task": {
-              "key": "eb-script-fail-task",
-              "domain": "core",
-              "version": "1.0.0",
-              "flow": "sys-tasks"
-            },
-            "mapping": {
-              "location": "./src/EbScriptFailMapping.csx",
-              "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIERlbGliZXJhdGUsIGNhbGxlci1jb250cm9sbGVkIHRhc2sgZmFpbHVyZSDigJQgdGhlIGxhYidzIGZhaWx1cmUgaW5qZWN0b3IgdGhhdCBuZWVkcyBubyBNb2NrTGFiLgovLy8gPHBhcmE+Ci8vLyBUaHJvd3MgZnJvbSA8Yz5PdXRwdXRIYW5kbGVyPC9jPiB1bmxlc3MgaW5zdGFuY2UgZGF0YSBjYXJyaWVzIDxjPnNob3VsZEZhaWw6IGZhbHNlPC9jPi4gVGhlCi8vLyBydW50aW1lIHdyYXBzIHRoZSBleGNlcHRpb24gYXMgYW4gaW5mcmFzdHJ1Y3R1cmUtbGV2ZWwgdGFzayBlcnJvciwgc28gdGhlIGluY2lkZW50IGl0IHByb2R1Y2VzCi8vLyByZWFkcyA8Yz5lcnJvckNvZGUgPSBUYXNrOlNjcmlwdDp7dGFza0tleX06NTAwPC9jPiwgPGM+c3RhdHVzQ29kZSA9IDUwMDwvYz4sCi8vLyA8Yz5lcnJvckxheWVyID0gIlRhc2siPC9jPi4KLy8vIDwvcGFyYT4KLy8vIDxwYXJhPgovLy8gVGhlIGZsYWcgaXMgcmVhZCBmcm9tIElOU1RBTkNFIERBVEEsIG5vdCBmcm9tIDxjPmNvbnRleHQuQm9keTwvYz46IGluIGFuIE91dHB1dEhhbmRsZXIKLy8vIDxjPkJvZHk8L2M+IGlzIHRoZSB0YXNrJ3Mgb3duIHJlc3BvbnNlLCB3aGlsZSBhIHRyYW5zaXRpb24gcGF5bG9hZCAoaW5jbHVkaW5nIHRoZSBib2R5IG9mCi8vLyA8Yz5QT1NUIC4uLi9pbnN0YW5jZXMve2lkfS9yZXRyeTwvYz4pIGlzIG1lcmdlZCBpbnRvIGluc3RhbmNlIGRhdGEgYnkKLy8vIDxjPkNyZWF0ZVRyYW5zaXRpb25SZWNvcmRTdGVwPC9jPiAob3JkZXIgMjApIGJlZm9yZSBPbkV4ZWN1dGUgKDMwKSBydW5zLiBUaGF0IGlzIHdoYXQgbGV0cyBhCi8vLyByZXRyeSBmbGlwIHRoZSBvdXRjb21lOiByZXRyeWluZyB3aXRoIDxjPnsiYXR0cmlidXRlcyI6eyJzaG91bGRGYWlsIjpmYWxzZX19PC9jPiBtYWtlcyB0aGUgdmVyeQovLy8gc2FtZSB0YXNrIHN1Y2NlZWQuCi8vLyA8L3BhcmE+Ci8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBFYlNjcmlwdEZhaWxNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICBpZiAoU2hvdWxkRmFpbChjb250ZXh0KSkKICAgICAgICB7CiAgICAgICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiBmYWlsaW5nIGRlbGliZXJhdGVseSAoc2hvdWxkRmFpbCBpcyBub3QgZmFsc2UpIik7CiAgICAgICAgICAgIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKAogICAgICAgICAgICAgICAgImVycm9yLWJvdW5kYXJ5LWxhYjogZGVsaWJlcmF0ZSBzY3JpcHQgZmFpbHVyZSAoc2V0IHNob3VsZEZhaWw9ZmFsc2UgdG8gcmVjb3ZlcikiKTsKICAgICAgICB9CgogICAgICAgIGR5bmFtaWMgcmVzdWx0ID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICB2YXIgdGFyZ2V0ID0gKElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PilyZXN1bHQ7CiAgICAgICAgLy8gRGVsdGEtb25seTogdGhlIHdyaXRlIHNlcnZpY2UgbWVyZ2VzIHRoaXMgaW50byB0aGUgREIgaGVhZCB1bmRlciB0aGUgcGVyLWluc3RhbmNlIGxvY2suCiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWQiXSA9IHRydWU7CiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWRBdCJdID0gRGF0ZVRpbWUuVXRjTm93LlRvU3RyaW5nKCJvIik7CgogICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiByZWNvdmVyZWQgKHNob3VsZEZhaWw9ZmFsc2UpIik7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UgeyBEYXRhID0gcmVzdWx0IH0pOwogICAgfQoKICAgIHByaXZhdGUgc3RhdGljIGJvb2wgU2hvdWxkRmFpbChTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgdmFyIGRhdGEgPSBjb250ZXh0Lkluc3RhbmNlPy5EYXRhIGFzIElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PjsKICAgICAgICBpZiAoZGF0YSA9PSBudWxsIHx8ICFkYXRhLlRyeUdldFZhbHVlKCJzaG91bGRGYWlsIiwgb3V0IHZhciByYXcpIHx8IHJhdyA9PSBudWxsKQogICAgICAgIHsKICAgICAgICAgICAgLy8gQWJzZW50IGZsYWcgbWVhbnMgImZhaWwiIHNvIGEgY2FzZSB0aGF0IG5ldmVyIHNldHMgaXQgc3RpbGwgZXhlcmNpc2VzIHRoZSBib3VuZGFyeS4KICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfQoKICAgICAgICByZXR1cm4gIWJvb2wuVHJ5UGFyc2UocmF3LlRvU3RyaW5nKCksIG91dCB2YXIgcGFyc2VkKSB8fCBwYXJzZWQ7CiAgICB9Cn0K"
-            },
-            "errorBoundary": {
-              "onError": [
-                {
-                  "action": 0,
-                  "priority": 999
+            "key": "secured-fail",
+            "target": "landed",
+            "triggerType": 1,
+            "versionStrategy": "Patch",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Automatic hop out of the gated zone; its task aborts"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "eb-script-fail-task",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/EbScriptFailMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIERlbGliZXJhdGUsIGNhbGxlci1jb250cm9sbGVkIHRhc2sgZmFpbHVyZSDigJQgdGhlIGxhYidzIGZhaWx1cmUgaW5qZWN0b3IgdGhhdCBuZWVkcyBubyBNb2NrTGFiLgovLy8gPHBhcmE+Ci8vLyBUaHJvd3MgZnJvbSA8Yz5PdXRwdXRIYW5kbGVyPC9jPiB1bmxlc3MgaW5zdGFuY2UgZGF0YSBjYXJyaWVzIDxjPnNob3VsZEZhaWw6IGZhbHNlPC9jPi4gVGhlCi8vLyBydW50aW1lIHdyYXBzIHRoZSBleGNlcHRpb24gYXMgYW4gaW5mcmFzdHJ1Y3R1cmUtbGV2ZWwgdGFzayBlcnJvciwgc28gdGhlIGluY2lkZW50IGl0IHByb2R1Y2VzCi8vLyByZWFkcyA8Yz5lcnJvckNvZGUgPSBUYXNrOlNjcmlwdDp7dGFza0tleX06NTAwPC9jPiwgPGM+c3RhdHVzQ29kZSA9IDUwMDwvYz4sCi8vLyA8Yz5lcnJvckxheWVyID0gIlRhc2siPC9jPi4KLy8vIDwvcGFyYT4KLy8vIDxwYXJhPgovLy8gVGhlIGZsYWcgaXMgcmVhZCBmcm9tIElOU1RBTkNFIERBVEEsIG5vdCBmcm9tIDxjPmNvbnRleHQuQm9keTwvYz46IGluIGFuIE91dHB1dEhhbmRsZXIKLy8vIDxjPkJvZHk8L2M+IGlzIHRoZSB0YXNrJ3Mgb3duIHJlc3BvbnNlLCB3aGlsZSBhIHRyYW5zaXRpb24gcGF5bG9hZCAoaW5jbHVkaW5nIHRoZSBib2R5IG9mCi8vLyA8Yz5QT1NUIC4uLi9pbnN0YW5jZXMve2lkfS9yZXRyeTwvYz4pIGlzIG1lcmdlZCBpbnRvIGluc3RhbmNlIGRhdGEgYnkKLy8vIDxjPkNyZWF0ZVRyYW5zaXRpb25SZWNvcmRTdGVwPC9jPiAob3JkZXIgMjApIGJlZm9yZSBPbkV4ZWN1dGUgKDMwKSBydW5zLiBUaGF0IGlzIHdoYXQgbGV0cyBhCi8vLyByZXRyeSBmbGlwIHRoZSBvdXRjb21lOiByZXRyeWluZyB3aXRoIDxjPnsiYXR0cmlidXRlcyI6eyJzaG91bGRGYWlsIjpmYWxzZX19PC9jPiBtYWtlcyB0aGUgdmVyeQovLy8gc2FtZSB0YXNrIHN1Y2NlZWQuCi8vLyA8L3BhcmE+Ci8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBFYlNjcmlwdEZhaWxNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICBpZiAoU2hvdWxkRmFpbChjb250ZXh0KSkKICAgICAgICB7CiAgICAgICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiBmYWlsaW5nIGRlbGliZXJhdGVseSAoc2hvdWxkRmFpbCBpcyBub3QgZmFsc2UpIik7CiAgICAgICAgICAgIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKAogICAgICAgICAgICAgICAgImVycm9yLWJvdW5kYXJ5LWxhYjogZGVsaWJlcmF0ZSBzY3JpcHQgZmFpbHVyZSAoc2V0IHNob3VsZEZhaWw9ZmFsc2UgdG8gcmVjb3ZlcikiKTsKICAgICAgICB9CgogICAgICAgIGR5bmFtaWMgcmVzdWx0ID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICB2YXIgdGFyZ2V0ID0gKElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PilyZXN1bHQ7CiAgICAgICAgLy8gRGVsdGEtb25seTogdGhlIHdyaXRlIHNlcnZpY2UgbWVyZ2VzIHRoaXMgaW50byB0aGUgREIgaGVhZCB1bmRlciB0aGUgcGVyLWluc3RhbmNlIGxvY2suCiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWQiXSA9IHRydWU7CiAgICAgICAgdGFyZ2V0WyJzY3JpcHRSZWNvdmVyZWRBdCJdID0gRGF0ZVRpbWUuVXRjTm93LlRvU3RyaW5nKCJvIik7CgogICAgICAgIExvZ0luZm9ybWF0aW9uKCJFYlNjcmlwdEZhaWxNYXBwaW5nOiByZWNvdmVyZWQgKHNob3VsZEZhaWw9ZmFsc2UpIik7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UgeyBEYXRhID0gcmVzdWx0IH0pOwogICAgfQoKICAgIHByaXZhdGUgc3RhdGljIGJvb2wgU2hvdWxkRmFpbChTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgdmFyIGRhdGEgPSBjb250ZXh0Lkluc3RhbmNlPy5EYXRhIGFzIElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PjsKICAgICAgICBpZiAoZGF0YSA9PSBudWxsIHx8ICFkYXRhLlRyeUdldFZhbHVlKCJzaG91bGRGYWlsIiwgb3V0IHZhciByYXcpIHx8IHJhdyA9PSBudWxsKQogICAgICAgIHsKICAgICAgICAgICAgLy8gQWJzZW50IGZsYWcgbWVhbnMgImZhaWwiIHNvIGEgY2FzZSB0aGF0IG5ldmVyIHNldHMgaXQgc3RpbGwgZXhlcmNpc2VzIHRoZSBib3VuZGFyeS4KICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfQoKICAgICAgICByZXR1cm4gIWJvb2wuVHJ5UGFyc2UocmF3LlRvU3RyaW5nKCksIG91dCB2YXIgcGFyc2VkKSB8fCBwYXJzZWQ7CiAgICB9Cn0K"
+                },
+                "errorBoundary": {
+                  "onError": [
+                    {
+                      "action": 0,
+                      "priority": 999
+                    }
+                  ]
                 }
-              ]
+              }
+            ],
+            "rule": {
+              "location": "./src/EbAlwaysTrueRule.csx",
+              "code": "dXNpbmcgU3lzdGVtLlRocmVhZGluZy5UYXNrczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIFVuY29uZGl0aW9uYWwgYXV0by10cmFuc2l0aW9uIGdhdGUgZm9yIHRoZSBzdWJmbG93IGZhdWx0IGNoYWluIChlYi1zZi1yb290IC8gLW1pZCAvIC1sZWFmKS4KLy8vIEF1dG8gdHJhbnNpdGlvbnMgbXVzdCBjYXJyeSBhIHJ1bGU7IHRoaXMgb25lIG9ubHkgZXhpc3RzIHRvIHNhdGlzZnkgdGhhdC4KLy8vIDwvc3VtbWFyeT4KcHVibGljIGNsYXNzIEViQWx3YXlzVHJ1ZVJ1bGUgOiBTY3JpcHRCYXNlLCBJQ29uZGl0aW9uTWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxib29sPiBIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KHRydWUpOwogICAgfQp9Cg=="
             }
           }
         ],
-        "onExits": [],
-        "transitions": [],
         "queryRoles": [
           {
             "role": "eb-lab.viewer",

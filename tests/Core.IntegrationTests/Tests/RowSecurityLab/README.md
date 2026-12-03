@@ -41,7 +41,7 @@ start → active ─rs-close→ closed          updateData: rs-update ($self, g�
 | `rs-plain` | plain | **yok** — değişmeyen akış kontrolü: liste/GET bayt bayt eskisi gibi |
 | `rs-plain-xr` | `rs-lab-schema` | **yok** — x-roles'lu şemada ek rol çözümü olmadığının kontrolü |
 | `rs-versioned` | plain | 1.0.0: `hq-auditor` (filtresiz) + `branch-staff → branchCode eq x-branch-code`. 1.0.1 (dosyada değil): `hq-auditor` (filtresiz) + `branch-staff → region eq x-region`; tek kaynak `RowSecurityLabTestBase.PublishVersionedV101Async()` (1.0.0 dosyasından üretir, idempotent: 409 "same version" = tamam) |
-| `rs-reader` (1.0.1) | — | **yok**; trigger task'larını gövdeden sürer (aşağıda; 1.0.1 `read-data` ekledi) |
+| `rs-reader` (1.0.2) | — | **yok**; trigger task'larını gövdeden sürer (aşağıda; 1.0.1 `read-data` ekledi, 1.0.2 `read-one`'a ignore boundary) |
 | `rs-k4-parent` | plain | Definition A + SubFlow state (`rs-k4-sub`) → `rs-k4-child`; testId çocuğa geçer. Publish RS-W7 uyarısını **loglar** (yanıtta yok, R-F8) |
 | `rs-k4-child` | plain | **yok** — K-4: opt-in parent'ın çocuğu kendi (olmayan) kurallarıyla okunur |
 | partner `rs-xd-target` | partner `rs-xd-schema` | Definition A |
@@ -102,7 +102,11 @@ Transition'lar (`?sync=true`, hedef `reader-ready`): `read-list` (task `rs-get-i
 Sonuç veriye yazılır: `readerList { isSuccess, statusCode, count, ids, response }`,
 `readerGet { isSuccess, statusCode, id, response }`, `readerTrigger { isSuccess, statusCode, response }`,
 `readerData { isSuccess, statusCode, response }`.
-Görülemeyen satır bir task hatası olarak fırlatılmaz, `statusCode: 404` diye kaydedilir. Her çağrı için
+Görülemeyen satır bir task hatası olarak fırlatılmaz, `statusCode: 404` diye kaydedilir. `read-one`'ın task'ı
+**task seviyesi `ignore` boundary'si** taşır (1.0.2): GetInstance'ın 404'ü bu testlerin kaydettiği sonuçtur, hata
+değil. Single-commit hop Phase 3 (hata = discard) ile boundary'siz bir 404 hop'u fault eder ve `readerGet` kaydı hop'la
+birlikte atılırdı (T-1, T-2, T-4, T-5, T-6 `readerGet`'i bulamazdı); `ignore` ile hop tamamlanır, kayıt (`statusCode`,
+`isSuccess`, `response.errorMessage`) aynen yazılır, incident yazılmaz. Her çağrı için
 yeni bir `rs-reader` instance'ı kullan (merge, önceki dizileri taşıyabilir).
 
 ## Popülasyon (`RowSecurityLabTestBase.SeedAsync`)

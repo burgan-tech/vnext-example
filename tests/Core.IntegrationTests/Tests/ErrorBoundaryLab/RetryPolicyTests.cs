@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Core.IntegrationTests.Infrastructure;
 
 namespace Core.IntegrationTests.Tests.ErrorBoundaryLab;
@@ -74,9 +75,20 @@ public class RetryPolicyTests : ErrorBoundaryLabTestBase
         var instanceId = await RunCaseAsync(Workflow, "case-retry-exhaust");
         await WaitUntilFaultedAsync(Workflow, instanceId);
 
+        // Since the single-commit hop (vnext Phase 3, failure = discard) the aborted hop's data — the
+        // mapping's httpAttempts / httpLastStatus counters — is discarded with it, so the attempts are
+        // counted where they happened: MockLab's request log, attributed to this instance by the
+        // workflow.instance.id baggage every task call carries.
+        var statuses = await mocklab.RequestStatusesForInstanceAsync("/api/eb-lab/fail-500", instanceId);
+        Skip.If(statuses is null, $"MockLab request log is not readable at {mocklab.BaseUrl}/_admin/logs");
+        Assert.True(statuses!.Count == 3,
+            $"expected 3 invocations (1 + maxRetries 2) of /api/eb-lab/fail-500 for {instanceId}, MockLab logged {statuses.Count}");
+        Assert.All(statuses, status => Assert.Equal(500, status));
+
+        // The discarded hop wrote nothing to the data.
         var attributes = await GetAttributesAsync(Workflow, instanceId);
-        Assert.Equal(3, attributes.GetProperty("httpAttempts").GetInt32());
-        Assert.Equal(500, attributes.GetProperty("httpLastStatus").GetInt32());
+        Assert.False(attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty("httpAttempts", out _),
+            $"httpAttempts survived the aborted hop: {attributes.GetRawText()}");
 
         var incident = BoundaryIncident(await GetIncidentItemsAsync(Workflow, instanceId));
         Assert.Equal("Abort", Text(incident, "boundaryAction"));

@@ -30,7 +30,8 @@ Hedef akislarin hepsi ayni sekildedir: start -> active ─rs-close→ closed, up
                (1.0.1 = hq-auditor (filtresiz) + branch-staff → region eq x-region; dosyada degil,
                RowSecurityLabTestBase.PublishVersionedV101Async bu dosyadan uretip yayinlar)
   rs-reader    rowSecurity YOK; GetInstances / GetInstance / DirectTrigger / GetInstanceData task'larini
-               govdeden surer (1.0.1: `read-data` (GetInstanceData) eklendi — Task 11E K-3)
+               govdeden surer (1.0.1: `read-data` (GetInstanceData) eklendi — Task 11E K-3; 1.0.2: `read-one`'a
+               task-level ignore boundary — 404 bir sonuctur, hop'u fault etmez)
   rs-k4-parent Definition A + SubFlow state → rs-k4-child (K-4: alt akis kurallari miras almaz;
                publish RS-W7 uyarisini loglar)
   rs-k4-child  rowSecurity YOK; rs-k4-parent'in SubFlow'u (testId parent'tan gelir)
@@ -216,7 +217,13 @@ PARAMS_VERSION = "1.0.1"
 VERSIONED_100 = [HQ, BRANCH]
 
 # rs-reader 1.0.1 added `read-data` (GetInstanceData, Task 11E K-3); publish is version-immutable.
-READER_VERSION = "1.0.1"
+# 1.0.2: `read-one` carries a task-level ignore boundary (action 3). A GetInstance that answers 404 (excluded or
+# missing row) is the expected result these tests record, not a failure: since the single-commit hop (vnext Phase 3,
+# failure = discard) an unhandled 404 faults the hop and its recorded output is discarded with it.
+READER_VERSION = "1.0.2"
+
+# Task-level ignore: the hop completes and the OutputHandler's record (statusCode 404, errorMessage) is kept.
+IGNORE = {"onError": [{"action": 3, "priority": 999}]}
 
 
 # ── workflows ────────────────────────────────────────────────────────────────
@@ -272,11 +279,14 @@ def task_ref(key):
     return {"key": key, "domain": "core", "version": VERSION, "flow": "sys-tasks"}
 
 
-def reader_transition(key, task_key, mapping_file, text):
+def reader_transition(key, task_key, mapping_file, text, error_boundary=None):
+    task = {"order": 1, "task": task_ref(task_key), "mapping": csx(mapping_file)}
+    if error_boundary:
+        task["errorBoundary"] = error_boundary
     return {
         "key": key, "target": "reader-ready", "triggerType": 0, "versionStrategy": "Minor",
         "labels": label(text),
-        "onExecutionTasks": [{"order": 1, "task": task_ref(task_key), "mapping": csx(mapping_file)}],
+        "onExecutionTasks": [task],
     }
 
 
@@ -306,7 +316,7 @@ def reader_workflow():
                         reader_transition("read-list", "rs-get-instances", "RsReaderListMapping.csx",
                                           "GetInstances (body-driven, optional header mapping)"),
                         reader_transition("read-one", "rs-get-instance", "RsReaderGetMapping.csx",
-                                          "GetInstance (body-driven, optional header mapping)"),
+                                          "GetInstance (body-driven, optional header mapping)", IGNORE),
                         reader_transition("trigger-one", "rs-direct-trigger", "RsReaderTriggerMapping.csx",
                                           "DirectTrigger by id or key (body-driven, optional header mapping)"),
                         reader_transition("read-data", "rs-get-instance-data", "RsReaderDataMapping.csx",
