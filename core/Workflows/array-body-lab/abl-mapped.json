@@ -1,0 +1,136 @@
+{
+  "key": "abl-mapped",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.1",
+  "tags": [
+    "integration-test",
+    "array-body-lab"
+  ],
+  "attributes": {
+    "type": "F",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "Array Body Lab - mapped"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "ready",
+      "triggerType": 0,
+      "versionStrategy": "Major",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start"
+        }
+      ]
+    },
+    "updateData": {
+      "key": "abl-update",
+      "target": "$self",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Update data"
+        }
+      ],
+      "mapping": {
+        "location": "./src/AblCountMapping.csx",
+        "code": "dXNpbmcgU3lzdGVtLkNvbGxlY3Rpb25zOwp1c2luZyBTeXN0ZW0uRHluYW1pYzsKdXNpbmcgU3lzdGVtLlRocmVhZGluZy5UYXNrczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIGFycmF5LWJvZHktbGFiOiBhIHRyYW5zaXRpb24gbWFwcGluZyB0aGF0IHRha2VzIGEgbm9uLW9iamVjdCBib2R5LiBJdCByZWFkcyB0aGUgYXJyYXkgdGhlIGNsaWVudCBzZW50IGFuZCB3cml0ZXMgYW4KLy8vIG9iamVjdCBidWlsdCBmcm9tIGl0LCBzbyB0aGUgaW5zdGFuY2UgZGF0YSBzdGF5cyBhbiBvYmplY3QgYW5kIG5vdGhpbmcgZWxzZSBpcyBsb3N0LgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgQWJsQ291bnRNYXBwaW5nIDogU2NyaXB0QmFzZSwgSVRyYW5zaXRpb25NYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPGR5bmFtaWM+IEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIGR5bmFtaWMgZGF0YSA9IG5ldyBFeHBhbmRvT2JqZWN0KCk7CiAgICAgICAgZGF0YS5yZWNlaXZlZCA9IGNvbnRleHQuQm9keSBpcyBJTGlzdCBsaXN0ID8gbGlzdC5Db3VudCA6IC0xOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQ8ZHluYW1pYz4oZGF0YSk7CiAgICB9Cn0K"
+      }
+    },
+    "states": [
+      {
+        "key": "ready",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Ready"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "abl-bad-output",
+            "target": "touched",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Mapping returns an array"
+              }
+            ],
+            "onExecutionTasks": [],
+            "mapping": {
+              "location": "./src/AblArrayOutputMapping.csx",
+              "code": "dXNpbmcgU3lzdGVtLkNvbGxlY3Rpb25zLkdlbmVyaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBhcnJheS1ib2R5LWxhYjogYSB0cmFuc2l0aW9uIG1hcHBpbmcgdGhhdCAod3JvbmdseSkgcmV0dXJucyBhbiBhcnJheS4gQmVmb3JlIHRoZSBmaXggdGhlIGFycmF5IGJlY2FtZSB0aGUgd2hvbGUKLy8vIGluc3RhbmNlIGRhdGE7IHRoZSB3cml0ZSBmdW5uZWwgbm93IHJlZnVzZXMgaXQgYW5kIHRoZSBzdGVwIGZhaWxzIHdpdGggSW5zdGFuY2U6MTAwMDU4LgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgQWJsQXJyYXlPdXRwdXRNYXBwaW5nIDogU2NyaXB0QmFzZSwgSVRyYW5zaXRpb25NYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPGR5bmFtaWM+IEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgICAgID0+IFRhc2suRnJvbVJlc3VsdDxkeW5hbWljPihuZXcgTGlzdDxpbnQ+IHsgMSwgMiwgMyB9KTsKfQo="
+            }
+          }
+        ]
+      },
+      {
+        "key": "touched",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Touched"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "abl-close",
+            "target": "closed",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Close"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      },
+      {
+        "key": "closed",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Closed"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}
