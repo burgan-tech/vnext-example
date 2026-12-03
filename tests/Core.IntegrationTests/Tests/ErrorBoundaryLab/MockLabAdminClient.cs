@@ -81,5 +81,27 @@ public sealed class MockLabAdminClient : IDisposable
         return response.IsSuccessStatusCode;
     }
 
+    /// <summary>
+    /// How many requests MockLab logged on <paramref name="route"/> for one workflow instance, with the
+    /// status each answered (newest first). The runtime sends <c>baggage: workflow.instance.id = {id}</c> on every
+    /// outbound task call, so the request log (<c>GET _admin/logs?route=…</c>, newest first) attributes each hit
+    /// to its instance. Null when the log is not readable.
+    /// </summary>
+    public async Task<IReadOnlyList<int>?> RequestStatusesForInstanceAsync(string route, string instanceId)
+    {
+        using var response = await _http.GetAsync($"_admin/logs?route={Uri.EscapeDataString(route)}&pageSize=200");
+        if (!response.IsSuccessStatusCode) return null;
+
+        var page = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (!page.TryGetProperty("data", out var rows)) return null;
+
+        var marker = $"workflow.instance.id = {instanceId}";
+        return rows.EnumerateArray()
+            .Where(row => row.TryGetProperty("requestHeaders", out var headers)
+                          && headers.GetString()?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true)
+            .Select(row => row.GetProperty("responseStatusCode").GetInt32())
+            .ToList();
+    }
+
     public void Dispose() => _http.Dispose();
 }

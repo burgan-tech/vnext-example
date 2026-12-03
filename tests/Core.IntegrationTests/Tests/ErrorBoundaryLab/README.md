@@ -63,9 +63,10 @@ error-boundary-lab                         error-boundary-lab-global
     case-ignore / case-log ──► landed
     case-unhandled ──────────► F  (boundary yok → işlenmemiş hata, vnext#1257)
     case-retry-endpoint ─────► F  (retry endpoint testleri)
+    case-discard ────────────► F @ ready (marker + abort; hop discard + retry yeniden koşar)
     case-state-notify ───► zone-state-notify  ─► notified (State)
-    case-precedence-… ───► zone-precedence    ─► F        (Task, State'i yener)
-    case-secured ────────► zone-secured (queryRoles) ─► F
+    case-precedence-… ───► zone-precedence    ─► F @ ready (Task, State'i yener; hop discard)
+    case-secured ────────► zone-secured (queryRoles) ─auto secured-fail→ F @ zone-secured
 ```
 
 **Zone state'ler tesadüf değil:** runtime'ın baktığı state boundary'si `instance.CurrentState`
@@ -118,11 +119,12 @@ runtime eski gömülü script'i sunmaya devam eder.
 | Sınıf | Doğruladığı |
 | --- | --- |
 | `IncidentLifecycleTests` | Incident alanları (`errorCode`/`errorLayer`/`statusCode`/`task`/`traceId`), bloğun **link** taşıdığı ve ilan edilen `active.href`'in gerçekten cevap verdiği (test URL'i yeniden kurmaz, ilan edileni takip eder), state bloğu ile `metadata.incident`'in aynı olduğu, sayfalama (`hasNext`), retry'ın 400/200 davranışı, ETag 304→200. |
-| `BoundaryLevelTests` | Task/State/Global verdict'leri; Task'ın daha spesifik State kuralını yenmesi; State'in Global'i gölgelemesi; "boundary var ama eşleşmiyor" kontrolü. |
+| `BoundaryLevelTests` | Task/State/Global verdict'leri; Task'ın daha spesifik State kuralını yenmesi (abort `zone-precedence`'ın onEntry'sinde: instance **kaynak** state `ready`'de durur, incident `state`'i yine `zone-precedence`); State'in Global'i gölgelemesi; "boundary var ama eşleşmiyor" kontrolü. |
 | `WithinLevelOrderingTests` | Spesifik kuralın default wildcard'ı yenmesi, düşük priority sayısının kazanması, boundary transition'ı biten incident'ın **resolve** edilmesi. |
-| `RetryPolicyTests` | `1 + maxRetries` çağrı (`httpAttempts` instance verisinden), tükenince fallback kuralın uygulanması, 3. denemede kurtarma (incident **yok**). MockLab gerekir. |
+| `RetryPolicyTests` | `1 + maxRetries` çağrı, tükenince fallback kuralın uygulanması, 3. denemede kurtarma (incident **yok**; `httpAttempts` instance verisinden). Tükenme vakasında hop abort edilip atıldığı için (Phase 3) `httpAttempts` veride **yoktur** — denemeler MockLab'in istek logundan (`_admin/logs?route=/api/eb-lab/fail-500`, `baggage: workflow.instance.id`) instance başına sayılır: tam 3 istek, hepsi 500. MockLab gerekir. |
 | `ContinueActionsTests` | `ignore`/`log`: transition `landed`'e biter, incident **yok**, hook'un kalan task'ları **koşar** (marker damgası var). Hiçbir seviyede boundary yok: hook hatalı task'ta durur (marker **yok**), task'a atfedilmiş, verdict'siz **tek** incident yazılır ve instance **Faulted** olur (vnext#1257). |
-| `SecuredIncidentsTests` | `zone-secured`'ın `queryRoles`'u: `authorize?queryRoles=true` rolsüz çağırana **403** `{"allowed":false}`, `eb-lab.viewer`'a 200 der; state function, `/incidents` ve `/incidents/active` üçü de aynı çağırana **aynı** cevabı (200) verir — runtime okuma kapısı 2026-09-23'te kaldırıldı, karar gateway'in `authorize`'a sorusudur. 2026-10-05'e kadar test üç 403 bekliyordu (paketin tek kırmızısı). Rollü çağıran 200. |
+| `SecuredIncidentsTests` | `zone-secured`'ın `queryRoles`'u (1.2.1: hata `zone-secured`'dan çıkan otomatik `secured-fail` hop'unda — case hop'u instance'ı korunan state'e commit eder, sonraki hop atılır, instance `zone-secured`'da Faulted durur; test bunu önce assert eder): `authorize?queryRoles=true` rolsüz çağırana **403** `{"allowed":false}`, `eb-lab.viewer`'a 200 der; state function, `/incidents` ve `/incidents/active` üçü de aynı çağırana **aynı** cevabı (200) verir — runtime okuma kapısı 2026-09-23'te kaldırıldı, karar gateway'in `authorize`'a sorusudur. 2026-10-05'e kadar test üç 403 bekliyordu (paketin tek kırmızısı). Rollü çağıran 200. |
+| `HopDiscardTests` | Single-commit hop Phase 3, hata = discard (`case-discard`: marker task, sonra abort): instance **kaynak** state `ready`'de Faulted, veri satırları ve son veri hop öncesiyle aynı (marker anahtarı yok), incident `case-discard` / `eb-script-fail-task` / Abort, journal'da marker `success` + enjektör `failed`; `retry` (`shouldFail:false`) hop'u baştan koşar: `landed`, marker verisi var ve fault'tan **sonra** damgalı, yeni marker journal satırı (yeni id, `startedAt` fault'tan sonra). MockLab gerekmez. |
 | `ScriptFailureIncidentTests` | `eb-scripts`: yedi script hatası case'i instance'ı fault'lar, **tek** incident yazar ve incident'ın görünen alanları master'daki (`ee768e14`) değerlerle **birebir** aynıdır (kod/katman/task/verdict/mesaj); `stackTrace` API'de yoktur. Hata atan otomatik kural "sağlanmadı" sayılır: instance `rule-zone`'da kalır, incident **yok**. Stack trace'in kendisi `psql` ile doğrulanır (§ Script stack trace). MockLab gerekmez. |
 | `SubFlowFaultChainTests` | 3 seviyeli SubFlow zinciri (`eb-sf-root` → `eb-sf-mid` → `eb-sf-leaf`): leaf'in HTTP task'ı **400** alır ve global abort ile fault'lar, mid global abort ile fault'lar, root'un global `notify` kuralı `r-has-error` ile `r-error-end`'e götürür ve root **Completed** olur. Root'ta tek incident **vardır** (`errorLayer=SubFlow`, `task`/`statusCode` leaf'ten, `boundaryAction=Notify`/`Global`) ve **resolve edilmiştir**; `hasActiveIncident=false`, `active` linki yok, `/incidents/active` 404. Fault'lanan mid ve leaf'te incident açık kalır. MockLab gerekir (`api/eb-lab/fail-400`). |
 
@@ -132,8 +134,8 @@ Bu testler runtime'ın **bugün ne yaptığını** sabitler. Aşağıdakiler dü
 kırmızıya döner — o zaman README, `TEST-SCENARIOS.md` ve testler birlikte güncellenmelidir.
 
 1. **`retryCount` her zaman 0.** Alan, boundary aksiyonunun retry policy'sinden doldurulur; engine
-   bu policy'yi aksiyon sonucuna hiç iliştirmez. Deneme sayısı yalnız instance verisinden
-   (`httpAttempts`) okunabilir — testler oradan okur.
+   bu policy'yi aksiyon sonucuna hiç iliştirmez. Kurtaran retry'da deneme sayısı instance verisinden
+   (`httpAttempts`), tükenen (abort edilip atılan) retry'da MockLab'in istek logundan okunur.
 2. **`ignore`/`log` incident yazmaz.** Dokümante edilen niyet ("informational, zaten resolved bir
    incident") kodla çelişir: engine devam-tipi sonucu boundary aksiyonu iliştirmeden döndürdüğü için
    pipeline step'i incident yazan dala hiç girmez. Hook'un kalan task'ları ise **koşar** (vnext#1257,
@@ -196,6 +198,8 @@ Trace/span doğrulaması yapılamadı (OpenObserve/postgres/redis MCP sunucular�
 host logu.
 
 ## Doğrulama durumu
+
+2026-12-03: single-commit hop Phase 3 runtime'ı (vnext `31d48057`, hata = discard) karşısında, akış 1.2.1 ile **46/46 yeşil** (yeni `HopDiscardTests` dahil). Phase 3 öncesi runtime'da `BoundaryLevelTests.ATaskBoundary_…` (instance `zone-precedence`'ta kalır), `RetryPolicyTests.WhenTheRetriesRunOut_…` (`httpAttempts` veride kalır) ve `HopDiscardTests` (marker çıktısı veride kalır, retry başarılı task'ı atlar) kırmızıdır.
 
 2026-09-24: vnext `master` @ `f6c5c828` lokal core runtime'a karşı `SubFlowFaultChainTests` **5/5 yeşil**; paketin tamamı 35/36 — tek kırmızı `SecuredIncidentsTests.WithoutTheRole_…Refuse` (403 bekliyor, 200 alıyor): vnext #1027 `queryRoles` kapısını runtime'dan kaldırıp `authorize`'a taşıdığı için bu test bayat, bu değişiklikle ilgisiz.
 

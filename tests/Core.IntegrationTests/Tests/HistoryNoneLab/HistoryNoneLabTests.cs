@@ -69,8 +69,14 @@ public class HistoryNoneLabTests : WorkflowTestBase
         Assert.Equal(7, (await GetAttributesAsync(Stuck, id)).GetProperty("amount").GetInt32());
     }
 
+    /// <summary>
+    /// The abort is in the START hop (hn-boom's onEntry). Since the single-commit hop (vnext Phase 3,
+    /// failure = discard) a faulted hop persists nothing of its own work: the instance rests Faulted at
+    /// <c>$start</c>, the start body is NOT written (no data row), the incident still names hn-boom, and
+    /// retry stays refused for a history-none flow.
+    /// </summary>
     [Fact]
-    public async Task TaskFault_WritesTheBufferedData_AndRetryIs409()
+    public async Task TaskFaultInTheStartHop_WritesNoData_AndRetryIs409()
     {
         const string Fault = "hn-fault";
         var id = await StartAsync(Fault, new { amount = 9 });
@@ -78,12 +84,63 @@ public class HistoryNoneLabTests : WorkflowTestBase
         await WaitUntilAsync(async () => (await GetInstanceStateAsync(Fault, id)).Status == "F",
             $"hn-fault never faulted — {await DescribeAsync(Fault, id)}", TimeSpan.FromSeconds(60));
 
-        Assert.Equal(9, (await GetAttributesAsync(Fault, id)).GetProperty("amount").GetInt32());
+        Assert.Equal("$start", (await GetInstanceStateAsync(Fault, id)).State);
+        Assert.Empty(await DataRowsAsync(Fault, id));
+        Assert.Equal("hn-boom", await IncidentStateAsync(Fault, id));
+        await AssertRetryRefusedAsync(Fault, id);
+    }
 
+    /// <summary>
+    /// The abort is in the SECOND hop (hn-seed completed, hn-boom throws). The faulted hop is discarded,
+    /// the completed hop's buffered data is written as the flow's one row, and the instance rests Faulted
+    /// at hn-seed — the faulted hop's source state — while the incident names hn-boom.
+    /// </summary>
+    [Fact]
+    public async Task TaskFaultInALaterHop_WritesTheCompletedHopsBufferedData_AndRetryIs409()
+    {
+        const string FaultLate = "hn-fault-late";
+        var id = await StartAsync(FaultLate, new { amount = 9 });
+
+        await WaitUntilAsync(async () => (await GetInstanceStateAsync(FaultLate, id)).Status == "F",
+            $"hn-fault-late never faulted — {await DescribeAsync(FaultLate, id)}", TimeSpan.FromSeconds(60));
+
+        Assert.Equal("hn-seed", (await GetInstanceStateAsync(FaultLate, id)).State);
+        var rows = await DataRowsAsync(FaultLate, id);
+        var row = Assert.Single(rows);
+        Assert.Equal(9, row.GetProperty("data").GetProperty("amount").GetInt32());
+        Assert.True(row.GetProperty("data").GetProperty("seeded").GetBoolean());
+        Assert.Equal("hn-boom", await IncidentStateAsync(FaultLate, id));
+        await AssertRetryRefusedAsync(FaultLate, id);
+    }
+
+    private async Task AssertRetryRefusedAsync(string workflow, string id)
+    {
         var (status, body) = await SendRawAsync(HttpMethod.Post,
-            $"api/v1/core/workflows/{Fault}/instances/{id}/retry?sync=true", new { }, Headers());
+            $"api/v1/core/workflows/{workflow}/instances/{id}/retry?sync=true", new { }, Headers());
         Assert.True(status == HttpStatusCode.Conflict, $"retry answered {(int)status}: {body}");
         Assert.Contains("Instance:100045", body, StringComparison.Ordinal);
+    }
+
+    /// <summary><c>GET …/data/history</c> — one item per <c>InstancesData</c> row, newest first.</summary>
+    private async Task<List<JsonElement>> DataRowsAsync(string workflow, string id)
+    {
+        var (status, raw) = await SendRawAsync(HttpMethod.Get,
+            $"api/v1/core/workflows/{workflow}/instances/{id}/data/history?pageSize=100&includeData=true", headers: Headers());
+        Assert.True(status == HttpStatusCode.OK, $"data/history answered {(int)status}: {raw}");
+        using var document = JsonDocument.Parse(raw);
+        return document.RootElement.GetProperty("items").EnumerateArray().Select(e => e.Clone()).ToList();
+    }
+
+    /// <summary>The <c>state</c> the instance's newest incident names.</summary>
+    private async Task<string?> IncidentStateAsync(string workflow, string id)
+    {
+        var (status, raw) = await SendRawAsync(HttpMethod.Get,
+            $"api/v1/core/workflows/{workflow}/instances/{id}/incidents", headers: Headers());
+        Assert.True(status == HttpStatusCode.OK, $"incidents answered {(int)status}: {raw}");
+        using var document = JsonDocument.Parse(raw);
+        var items = document.RootElement.GetProperty("items");
+        Assert.True(items.GetArrayLength() > 0, $"no incident recorded: {raw}");
+        return items[0].GetProperty("state").GetString();
     }
 
     [Theory]
