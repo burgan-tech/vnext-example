@@ -1,0 +1,25 @@
+{
+  "key": "gate-race-slow-300",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-tasks",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "gate-race-lab",
+    "http",
+    "mocklab"
+  ],
+  "attributes": {
+    "type": "6",
+    "config": {
+      "url": "API_BASEURL/api/gate-race/delay-300/slow",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "timeoutSeconds": 10,
+      "validateSsl": true
+    }
+  }
+}
