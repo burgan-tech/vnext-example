@@ -1,0 +1,222 @@
+{
+  "key": "transient-input-lab",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "transient-input-lab",
+    "transient-input"
+  ],
+  "attributes": {
+    "type": "F",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "Transient Input Lab"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "ready",
+      "triggerType": 0,
+      "versionStrategy": "Patch",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start"
+        }
+      ],
+      "onExecutionTasks": [],
+      "executionType": "S",
+      "schema": {
+        "key": "ti-lab-start",
+        "domain": "core",
+        "version": "1.0.0",
+        "flow": "sys-schemas"
+      },
+      "transientInput": [
+        "startSecret"
+      ],
+      "mapping": {
+        "location": "./src/TiStartMapping.csx",
+        "code": "dXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyB0cmFuc2llbnQtaW5wdXQtbGFiIHN0YXJ0IG1hcHBpbmcgKHZuZXh0IzEyMzcpOiB0aGUgc3RhcnQgdHJhbnNpdGlvbiBkZWNsYXJlcyA8Yz5zdGFydFNlY3JldDwvYz4gYXMgdHJhbnNpZW50Ci8vLyBpbnB1dC4gVGhlIG1hcHBpbmcgcmVhZHMgaXQgYW5kIHN0b3JlcyBvbmx5IHRoZSBmYWN0IHRoYXQgaXQgYXJyaXZlZCDigJQgbmV2ZXIgdGhlIHZhbHVlLgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgVGlTdGFydE1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJVHJhbnNpdGlvbk1hcHBpbmcKewogICAgcHVibGljIFRhc2s8ZHluYW1pYz4gSGFuZGxlcihTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgZHluYW1pYyBkYXRhID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICBkYXRhLnVzZXJOYW1lID0gTWVtYmVyKGNvbnRleHQuQm9keSwgInVzZXJOYW1lIik/LlRvU3RyaW5nKCk7CiAgICAgICAgZGF0YS5zdGFydFNlY3JldFN1cHBsaWVkID0gY29udGV4dC5UcmFuc2llbnRJbnB1dC5IYXMoInN0YXJ0U2VjcmV0Iik7CiAgICAgICAgZGF0YS5zdGFydFNlY3JldExlbmd0aCA9IGNvbnRleHQuVHJhbnNpZW50SW5wdXQuR2V0U3RyaW5nKCJzdGFydFNlY3JldCIpPy5MZW5ndGggPz8gMDsKICAgICAgICAvLyBUaGUgZGVjbGFyZWQgbWVtYmVyIGxlZnQgdGhlIHJhdyBib2R5IGJlZm9yZSBhbnkgc2NyaXB0IHJhbi4KICAgICAgICBkYXRhLnN0YXJ0UmF3Qm9keUhhc1NlY3JldCA9IGNvbnRleHQuUmF3Qm9keT8uQ29udGFpbnMoInN0YXJ0U2VjcmV0IikgPz8gZmFsc2U7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdDxkeW5hbWljPihkYXRhKTsKICAgIH0KCiAgICBwcml2YXRlIHN0YXRpYyBvYmplY3Q/IE1lbWJlcihvYmplY3Q/IHNvdXJjZSwgc3RyaW5nIG5hbWUpCiAgICAgICAgPT4gc291cmNlIGlzIFN5c3RlbS5Db2xsZWN0aW9ucy5HZW5lcmljLklEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PiBtYXAgJiYgbWFwLlRyeUdldFZhbHVlKG5hbWUsIG91dCB2YXIgdmFsdWUpCiAgICAgICAgICAgID8gdmFsdWUKICAgICAgICAgICAgOiBudWxsOwp9Cg=="
+      }
+    },
+    "states": [
+      {
+        "key": "ready",
+        "stateType": 1,
+        "versionStrategy": "Patch",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Ready"
+          }
+        ],
+        "transitions": [
+          {
+            "key": "login",
+            "target": "logged-in",
+            "triggerType": 0,
+            "versionStrategy": "Patch",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Log in (transient password and device pin)"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "ti-echo",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/TiEchoMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIHRyYW5zaWVudC1pbnB1dC1sYWI6IHNlbmRzIHRoZSB0cmFuc2llbnQgdmFsdWVzIGRvd25zdHJlYW0gKE1vY2tMYWIgPGM+YXBpL2RtbC9lY2hvPC9jPiwgd2hpY2ggZWNob2VzCi8vLyA8Yz5jdXN0b21lcklkPC9jPiBhbmQgPGM+Y3VzdG9tZXIubmFtZTwvYz4gYmFjaykuIFRoZSBpbnB1dCBtYXBwaW5nIGlzIG9uZSBvZiB0aGUgdHdvIHBsYWNlcyB0aGF0IGNhbiByZWFkIHRoZW07Ci8vLyB0aGUgb3V0cHV0IG1hcHBpbmcga2VlcHMgb25seSB0aGUgZmFjdCB0aGF0IHRoZSBkb3duc3RyZWFtIGVjaG9lZCBzb21ldGhpbmcuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBUaUVjaG9NYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciBodHRwID0gKEh0dHBUYXNrKXRhc2s7CiAgICAgICAgaHR0cC5TZXRVcmwoaHR0cC5VcmwuUmVwbGFjZSgiQVBJX0JBU0VVUkwiLCBHZXRDb25maWdWYWx1ZSgiRXhhbXBsZTpBcGlCYXNlVXJsIiwgImh0dHA6Ly9sb2NhbGhvc3Q6MzAwMSIpKSk7CiAgICAgICAgaHR0cC5TZXRCb2R5KG5ldwogICAgICAgIHsKICAgICAgICAgICAgY3VzdG9tZXJJZCA9IGNvbnRleHQuVHJhbnNpZW50SW5wdXQuR2V0U3RyaW5nKCJwYXNzd29yZCIpLAogICAgICAgICAgICBjdXN0b21lciA9IG5ldyB7IG5hbWUgPSBjb250ZXh0LlRyYW5zaWVudElucHV0LkdldFN0cmluZygiZGV2aWNlLnBpbiIpIH0sCiAgICAgICAgICAgIHNvdXJjZSA9ICJ0cmFuc2llbnQtaW5wdXQtbGFiIgogICAgICAgIH0pOwogICAgICAgIC8vIEF1ZGl0IGRhdGEgb2YgdGhlIGpvdXJuYWxlZCByZXF1ZXN0OiB0aGUgcnVudGltZSB3aXRoaG9sZHMgaXQgd2hvbGUgZm9yIHRoaXMgaG9wLgogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlIHsgRGF0YSA9IG5ldyB7IHNlbnRQYXNzd29yZCA9IGNvbnRleHQuVHJhbnNpZW50SW5wdXQuR2V0U3RyaW5nKCJwYXNzd29yZCIpIH0gfSk7CiAgICB9CgogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IE91dHB1dEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHN0cmluZz8gZWNob2VkID0gY29udGV4dC5Cb2R5Py5kYXRhPy5lY2hvPy5jdXN0b21lcklkOwogICAgICAgIGR5bmFtaWMgZGF0YSA9IG5ldyBFeHBhbmRvT2JqZWN0KCk7CiAgICAgICAgZGF0YS5lY2hvUmVjZWl2ZWQgPSAhc3RyaW5nLklzTnVsbE9yRW1wdHkoZWNob2VkKTsKICAgICAgICBkYXRhLmVjaG9MZW5ndGggPSBlY2hvZWQ/Lkxlbmd0aCA/PyAwOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlIHsgRGF0YSA9IGRhdGEgfSk7CiAgICB9Cn0K"
+                }
+              },
+              {
+                "order": 2,
+                "task": {
+                  "key": "ti-echo-direct",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                }
+              }
+            ],
+            "executionType": "S",
+            "schema": {
+              "key": "ti-lab-login",
+              "domain": "core",
+              "version": "1.0.0",
+              "flow": "sys-schemas"
+            },
+            "transientInput": [
+              "password",
+              "device.pin"
+            ],
+            "mapping": {
+              "location": "./src/TiLoginMapping.csx",
+              "code": "dXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyB0cmFuc2llbnQtaW5wdXQtbGFiIDxjPmxvZ2luPC9jPiBtYXBwaW5nICh2bmV4dCMxMjM3KTogcmVhZHMgYm90aCBkZWNsYXJlZCBmaWVsZHMgYW5kIHN0b3JlcyB3aGF0IGEgZmxvdyBtYXkKLy8vIGxlZ2l0aW1hdGVseSBrZWVwIGFib3V0IHRoZW0gKHRoYXQgdGhleSBhcnJpdmVkLCB0aGVpciBsZW5ndGgpIOKAlCBuZXZlciB0aGUgdmFsdWVzLgovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgY2xhc3MgVGlMb2dpbk1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJVHJhbnNpdGlvbk1hcHBpbmcKewogICAgcHVibGljIFRhc2s8ZHluYW1pYz4gSGFuZGxlcihTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgZHluYW1pYyBkYXRhID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICBkYXRhLnVzZXJOYW1lID0gTWVtYmVyKGNvbnRleHQuQm9keSwgInVzZXJOYW1lIik/LlRvU3RyaW5nKCk7CiAgICAgICAgZGF0YS5wYXNzd29yZFN1cHBsaWVkID0gY29udGV4dC5UcmFuc2llbnRJbnB1dC5IYXMoInBhc3N3b3JkIik7CiAgICAgICAgZGF0YS5wYXNzd29yZExlbmd0aCA9IGNvbnRleHQuVHJhbnNpZW50SW5wdXQuR2V0U3RyaW5nKCJwYXNzd29yZCIpPy5MZW5ndGggPz8gMDsKICAgICAgICBkYXRhLnBpblN1cHBsaWVkID0gY29udGV4dC5UcmFuc2llbnRJbnB1dC5IYXMoImRldmljZS5waW4iKTsKICAgICAgICBkYXRhLnRyYW5zaWVudENvdW50ID0gY29udGV4dC5UcmFuc2llbnRJbnB1dC5Db3VudDsKICAgICAgICAvLyBUaGUgcGF5bG9hZCB0aGUgbWFwcGluZyBzZWVzIGhhcyBsb3N0IHRoZSBkZWNsYXJlZCBtZW1iZXJzOyBhIHNpYmxpbmcgZmllbGQgc3RheXMuCiAgICAgICAgZGF0YS5ib2R5SGFzUGFzc3dvcmQgPSBNZW1iZXIoY29udGV4dC5Cb2R5LCAicGFzc3dvcmQiKSAhPSBudWxsOwogICAgICAgIGRhdGEuYm9keUhhc0RldmljZSA9IE1lbWJlcihjb250ZXh0LkJvZHksICJkZXZpY2UiKSAhPSBudWxsOwogICAgICAgIGRhdGEuZGV2aWNlTW9kZWwgPSBNZW1iZXIoTWVtYmVyKGNvbnRleHQuQm9keSwgImRldmljZSIpLCAibW9kZWwiKT8uVG9TdHJpbmcoKTsKICAgICAgICBkYXRhLnJhd0JvZHlIYXNQYXNzd29yZCA9IGNvbnRleHQuUmF3Qm9keT8uQ29udGFpbnMoInBhc3N3b3JkIikgPz8gZmFsc2U7CiAgICAgICAgZGF0YS5yYXdCb2R5SGFzVXNlck5hbWUgPSBjb250ZXh0LlJhd0JvZHk/LkNvbnRhaW5zKCJ1c2VyTmFtZSIpID8/IGZhbHNlOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQ8ZHluYW1pYz4oZGF0YSk7CiAgICB9CgogICAgcHJpdmF0ZSBzdGF0aWMgb2JqZWN0PyBNZW1iZXIob2JqZWN0PyBzb3VyY2UsIHN0cmluZyBuYW1lKQogICAgICAgID0+IHNvdXJjZSBpcyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYy5JRGljdGlvbmFyeTxzdHJpbmcsIG9iamVjdD4gbWFwICYmIG1hcC5UcnlHZXRWYWx1ZShuYW1lLCBvdXQgdmFyIHZhbHVlKQogICAgICAgICAgICA/IHZhbHVlCiAgICAgICAgICAgIDogbnVsbDsKfQo="
+            }
+          },
+          {
+            "key": "login-throws",
+            "target": "retried-ok",
+            "triggerType": 0,
+            "versionStrategy": "Patch",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Log in, input mapping throws with the value"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "ti-echo",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/TiThrowingMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uRHluYW1pYzsKdXNpbmcgU3lzdGVtLlRocmVhZGluZy5UYXNrczsKdXNpbmcgQkJULldvcmtmbG93LkRlZmluaXRpb25zOwp1c2luZyBCQlQuV29ya2Zsb3cuU2NyaXB0aW5nOwoKLy8vIDxzdW1tYXJ5PgovLy8gdHJhbnNpZW50LWlucHV0LWxhYiA8Yz5sb2dpbi10aHJvd3M8L2M+OiBhIHRhc2sgaW5wdXQgbWFwcGluZyB0aGF0IGZhaWxzIHdoaWxlIGl0IGNhbiByZWFkIHRoZSB2YWx1ZSwgdGhlIHdheSBhCi8vLyBwYXJzZSBvZiB1c2VyIGlucHV0IGRvZXMg4oCUIHRoZSBleGNlcHRpb24gbWVzc2FnZSBxdW90ZXMgdGhlIHZhbHVlLiBBIHZhbHVlIHN0YXJ0aW5nIHdpdGggPGM+QkFEPC9jPiBmYWlscywgYQovLy8gbWlzc2luZyB2YWx1ZSAoYSByZXRyeSB0aGF0IGRpZCBub3Qgc2VuZCBpdCBhZ2FpbikgZmFpbHMgZGlmZmVyZW50bHksIGFueSBvdGhlciB2YWx1ZSBwYXNzZXMuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBUaVRocm93aW5nTWFwcGluZyA6IFNjcmlwdEJhc2UsIElNYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBJbnB1dEhhbmRsZXIoV29ya2Zsb3dUYXNrIHRhc2ssIFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICB2YXIgcGFzc3dvcmQgPSBjb250ZXh0LlRyYW5zaWVudElucHV0LkdldFN0cmluZygicGFzc3dvcmQiKQogICAgICAgICAgICAgICAgICAgICAgID8/IHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKCJ0cmFuc2llbnQtaW5wdXQtbGFiOiBubyBwYXNzd29yZCBvbiB0aGlzIGhvcCIpOwogICAgICAgIGlmIChwYXNzd29yZC5TdGFydHNXaXRoKCJCQUQiLCBTdHJpbmdDb21wYXJpc29uLk9yZGluYWwpKQogICAgICAgICAgICB0aHJvdyBuZXcgRm9ybWF0RXhjZXB0aW9uKCQiVGhlIGlucHV0IHN0cmluZyAne3Bhc3N3b3JkfScgd2FzIG5vdCBpbiBhIGNvcnJlY3QgZm9ybWF0LiIpOwoKICAgICAgICB2YXIgaHR0cCA9IChIdHRwVGFzayl0YXNrOwogICAgICAgIGh0dHAuU2V0VXJsKGh0dHAuVXJsLlJlcGxhY2UoIkFQSV9CQVNFVVJMIiwgR2V0Q29uZmlnVmFsdWUoIkV4YW1wbGU6QXBpQmFzZVVybCIsICJodHRwOi8vbG9jYWxob3N0OjMwMDEiKSkpOwogICAgICAgIGh0dHAuU2V0Qm9keShuZXcgeyBjdXN0b21lcklkID0gcGFzc3dvcmQsIHNvdXJjZSA9ICJ0cmFuc2llbnQtaW5wdXQtbGFiLXJldHJ5IiB9KTsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSgpKTsKICAgIH0KCiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gT3V0cHV0SGFuZGxlcihTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgZHluYW1pYyBkYXRhID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICBkYXRhLnJldHJ5UGFzc2VkID0gdHJ1ZTsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSB7IERhdGEgPSBkYXRhIH0pOwogICAgfQp9Cg=="
+                }
+              }
+            ],
+            "executionType": "S",
+            "schema": {
+              "key": "ti-lab-login",
+              "domain": "core",
+              "version": "1.0.0",
+              "flow": "sys-schemas"
+            },
+            "transientInput": [
+              "password"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "logged-in",
+        "stateType": 2,
+        "versionStrategy": "Patch",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Logged in"
+          }
+        ],
+        "transitions": [
+          {
+            "key": "after-login",
+            "target": "chained",
+            "triggerType": 1,
+            "versionStrategy": "Patch",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Chained automatic hop"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "ti-echo",
+                  "domain": "core",
+                  "version": "1.0.0",
+                  "flow": "sys-tasks"
+                },
+                "mapping": {
+                  "location": "./src/TiChainProbeMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIHRyYW5zaWVudC1pbnB1dC1sYWI6IHRoZSBhdXRvbWF0aWMgaG9wIGNoYWluZWQgYWZ0ZXIgPGM+bG9naW48L2M+IHJ1bnMgaW4gdGhlIHNhbWUgcmVxdWVzdCBidXQgaXMgYSBuZXcgaG9wLiBJdHMKLy8vIHRhc2sgaW5wdXQgbWFwcGluZyByZXBvcnRzIHdoYXQgaXQgY2FuIHNlZSDigJQgdGhlIGNvdW50IG9mIHRyYW5zaWVudCB2YWx1ZXMgYW5kIHdoZXRoZXIgdGhlIHJhdyBib2R5IHN0aWxsIG5hbWVzCi8vLyB0aGUgZmllbGQg4oCUIHRocm91Z2ggdGhlIGVjaG8gZW5kcG9pbnQsIHNvIHRoZSBvdXRwdXQgbWFwcGluZyBjYW4gc3RvcmUgaXQuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBUaUNoYWluUHJvYmVNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciBodHRwID0gKEh0dHBUYXNrKXRhc2s7CiAgICAgICAgaHR0cC5TZXRVcmwoaHR0cC5VcmwuUmVwbGFjZSgiQVBJX0JBU0VVUkwiLCBHZXRDb25maWdWYWx1ZSgiRXhhbXBsZTpBcGlCYXNlVXJsIiwgImh0dHA6Ly9sb2NhbGhvc3Q6MzAwMSIpKSk7CiAgICAgICAgdmFyIHJhd0hhc1Bhc3N3b3JkID0gY29udGV4dC5SYXdCb2R5Py5Db250YWlucygicGFzc3dvcmQiKSA/PyBmYWxzZTsKICAgICAgICBodHRwLlNldEJvZHkobmV3CiAgICAgICAgewogICAgICAgICAgICBjdXN0b21lcklkID0gJCJjb3VudDp7Y29udGV4dC5UcmFuc2llbnRJbnB1dC5Db3VudH07cmF3OntyYXdIYXNQYXNzd29yZH0iLAogICAgICAgICAgICBzb3VyY2UgPSAiY2hhaW4tcHJvYmUiCiAgICAgICAgfSk7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9CgogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IE91dHB1dEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHN0cmluZz8gZWNob2VkID0gY29udGV4dC5Cb2R5Py5kYXRhPy5lY2hvPy5jdXN0b21lcklkOwogICAgICAgIGR5bmFtaWMgZGF0YSA9IG5ldyBFeHBhbmRvT2JqZWN0KCk7CiAgICAgICAgZGF0YS5jaGFpblByb2JlID0gZWNob2VkOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlIHsgRGF0YSA9IGRhdGEgfSk7CiAgICB9Cn0K"
+                }
+              }
+            ],
+            "rule": {
+              "location": "./src/TiAlwaysRule.csx",
+              "code": "dXNpbmcgU3lzdGVtLlRocmVhZGluZy5UYXNrczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT50cmFuc2llbnQtaW5wdXQtbGFiOiB0aGUgYXV0b21hdGljIHRyYW5zaXRpb25zIGZpcmUgdW5jb25kaXRpb25hbGx5Ljwvc3VtbWFyeT4KcHVibGljIGNsYXNzIFRpQWx3YXlzUnVsZSA6IFNjcmlwdEJhc2UsIElDb25kaXRpb25NYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPGJvb2w+IEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KSA9PiBUYXNrLkZyb21SZXN1bHQodHJ1ZSk7Cn0K"
+            }
+          }
+        ]
+      },
+      {
+        "key": "chained",
+        "stateType": 3,
+        "versionStrategy": "Patch",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Chained"
+          }
+        ],
+        "transitions": []
+      },
+      {
+        "key": "retried-ok",
+        "stateType": 3,
+        "versionStrategy": "Patch",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Retried"
+          }
+        ],
+        "transitions": []
+      }
+    ]
+  }
+}

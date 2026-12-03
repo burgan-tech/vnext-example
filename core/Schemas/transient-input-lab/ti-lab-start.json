@@ -1,0 +1,35 @@
+{
+  "key": "ti-lab-start",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "transient-input-lab",
+    "transient-input"
+  ],
+  "attributes": {
+    "type": "transition",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "Transient Input Lab \u2014 start payload"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:ti-lab-start",
+      "type": "object",
+      "properties": {
+        "userName": {
+          "type": "string"
+        },
+        "startSecret": {
+          "type": "string",
+          "minLength": 4
+        }
+      }
+    }
+  }
+}
