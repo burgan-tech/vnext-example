@@ -1,0 +1,26 @@
+{
+  "collection": {
+    "name": "instance-get-etag",
+    "description": "instance-get-etag-lab: GetInstance extension source (fresh guid per call)",
+    "color": "#0ea5e9"
+  },
+  "folders": [],
+  "mocks": [
+    {
+      "httpMethod": "GET",
+      "route": "api/instance-get-etag/stamp",
+      "queryString": null,
+      "requestBody": "",
+      "statusCode": 200,
+      "responseBody": "{\"data\":{\"stamp\":\"{{ guid }}\"}}",
+      "contentType": "application/json",
+      "description": "A new guid on every call: the extension's output changes with no instance write",
+      "delayMs": null,
+      "isActive": true,
+      "isSequential": false,
+      "folderIndex": null,
+      "rules": [],
+      "sequenceItems": []
+    }
+  ]
+}

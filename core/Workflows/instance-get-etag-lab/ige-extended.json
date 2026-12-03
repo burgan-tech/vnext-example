@@ -1,0 +1,65 @@
+{
+  "key": "ige-extended",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "instance-get-etag-lab",
+    "etag",
+    "extension",
+    "mocklab"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "ige-extended"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [
+      {
+        "key": "ige-stamp-extension",
+        "domain": "core",
+        "flow": "sys-extensions",
+        "version": "1.0.0"
+      }
+    ],
+    "startTransition": {
+      "key": "start",
+      "target": "x-a",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "x-a",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "x-a"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}

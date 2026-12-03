@@ -1,0 +1,73 @@
+{
+  "key": "ige-secured",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "instance-get-etag-lab",
+    "etag",
+    "row-security"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "ige-secured"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "s-a",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "s-a",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "s-a"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ],
+    "rowSecurity": {
+      "rules": [
+        {
+          "roles": [
+            "ige-reader"
+          ],
+          "filter": {
+            "attributes": {
+              "owner": {
+                "eq": "$.context.Headers.x-ige-owner"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
