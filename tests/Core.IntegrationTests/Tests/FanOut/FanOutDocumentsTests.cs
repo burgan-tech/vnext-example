@@ -33,31 +33,22 @@ namespace Core.IntegrationTests.Tests.FanOut;
 /// would make every assertion here self-referential.
 /// </para>
 /// <para>
-/// <b>How the invariant is measured, and why it is measured this way.</b> There is NO
-/// orchestration-host endpoint that enumerates an instance's data versions — <c>GET
-/// .../instances/{id}</c> returns only the latest merged <c>attributes</c>, the state function
-/// carries no data version, and <c>GET .../instances/{id}/data</c> returns a single version with
-/// no version string in the body. Version history lives only on the MONITORING host
-/// (<c>/api/v1/monitor/.../data</c> → <c>versionHistory[]</c>, port 4203), which the testing SDK's
-/// container stack does not start. So the flow brackets the batch with two stamp tasks in the same
-/// state entry — <c>documents-processing.onEntries</c> order 1 stamps
-/// <c>versionBeforeFanOutBatch</c>, order 2 is the batch, order 3 stamps
-/// <c>versionAfterFanOut</c> — with no transition, no state change and nothing else between them.
-/// Each task result is one patch, so the bracket's own write accounts for exactly one and the
-/// batch must account for exactly one more: a delta of 2. N per-item writes would make it
-/// <c>1 + N</c>. The <c>+1</c> constant is probed on the data endpoint rather than assumed, and
-/// the whole patch line is enumerated to show no extra row exists.
-/// </para>
-/// <para>
-/// <b>Known coverage gap — the item journal.</b> Each item is journalled as its own
-/// <c>InstanceTask</c> row keyed <c>{fanOutTaskKey}#{index}</c>
-/// (<c>FanOutTaskExecutor</c> sets <c>JournalTaskKey = $"{task.Key}#{item.Index}"</c>). Those rows
-/// are reachable only through the monitoring host's
-/// <c>GET /api/v1/monitor/{domain}/workflows/{workflow}/instances/{id}/tasks</c>
-/// (<c>taskDefinitionKey</c>), and the SDK neither starts that host nor exposes the endpoint.
-/// The assertion is therefore ABSENT rather than faked. <c>api-tests/fan-out-documents/fanout-load.py
-/// --monitor-url</c> checks it opt-in against a stack that does run monitoring; see this
-/// directory's README before assuming it is covered here.
+/// <b>How the invariant is measured (since the single-commit hop, vnext Phase 2).</b> A transition hop
+/// now writes ONE <c>InstancesData</c> row with ONE version bump for all of its tasks, so the old
+/// instrument — stamp tasks reading <c>LatestData.Version</c> around the batch and doing patch arithmetic
+/// — no longer measures anything (mid-hop every task sees the hop's single pending version). The
+/// guard is restated on what still distinguishes a single-writer batch from N writers:
+/// (a) the <c>process-documents</c> hop (whose target state's onEntry runs the batch, followed by a
+/// task-less auto hop that writes no data) adds exactly ONE row on <c>GET …/data/history</c>, one
+/// version bump past the pre-hop head, and that row is the one carrying the batch output;
+/// (b) every root key the hop adds is one the flow's own tasks own — the join's <c>resultKey</c>
+/// (<c>documentResults</c> + <c>documentResultsSummary</c>) and the two stamp tasks' keys — so no item
+/// response was merged at the data root or under its own / the inner task's key;
+/// (c) the task journal (<c>GET …/functions/tasks</c>) lists one batch row plus one row per item,
+/// keyed <c>fan-out-documents-task#{index}</c> (0-based), failed items included with
+/// <c>businessStatus: failed</c>. On a runtime before Phase 2 (one data version per task output) (a)
+/// fails: the stamp tasks and the batch each add a row. The stamp tasks stay in the fixture as
+/// informational keys only.
 /// </para>
 /// </summary>
 public class FanOutDocumentsTests : WorkflowTestBase
@@ -102,21 +93,27 @@ public class FanOutDocumentsTests : WorkflowTestBase
     public async Task TheWholeBatch_ProducesExactlyOneInstanceDataVersion()
     {
         var documents = new[] { "DOC-1", "DOC-2", "DOC-3", "DOC-4", "DOC-5" };
-        var instanceId = await RunBatchAsync("fanout-single-write", documents, CompletedState);
+        var instanceId = await StartBatchInstanceAsync("fanout-single-write", documents);
+        var before = await DataHistoryAsync(instanceId);
 
-        await AssertOneVersionForTheBatchAsync(instanceId, itemCount: documents.Length);
+        await RunProcessAsync(instanceId, CompletedState);
+
+        await AssertSingleWriterBatchAsync(instanceId, before, documents, failedIndexes: []);
     }
 
     [Fact]
     public async Task TheWholeBatch_ProducesExactlyOneInstanceDataVersion_EvenWhenItemsFail()
     {
-        // The failure path is the likelier regression: an implementation that "helpfully" persists
-        // each failed item's error as it happens breaks the invariant without breaking the happy
-        // path, and would pass every other test in this class.
+        // The failure path is the likelier regression: an implementation that "helpfully" applies
+        // each failed item's error to the instance data as it happens breaks the invariant without
+        // breaking the happy path, and would pass every other test in this class.
         var documents = new[] { "DOC-1", "DOC-FAIL-A", "DOC-3", "DOC-FAIL-B", "DOC-5" };
-        var instanceId = await RunBatchAsync("fanout-single-write-partial", documents, PartialFailureState);
+        var instanceId = await StartBatchInstanceAsync("fanout-single-write-partial", documents);
+        var before = await DataHistoryAsync(instanceId);
 
-        await AssertOneVersionForTheBatchAsync(instanceId, itemCount: documents.Length);
+        await RunProcessAsync(instanceId, PartialFailureState);
+
+        await AssertSingleWriterBatchAsync(instanceId, before, documents, failedIndexes: [1, 3]);
     }
 
     // ── partial failure ──────────────────────────────────────────────────────
@@ -165,96 +162,149 @@ public class FanOutDocumentsTests : WorkflowTestBase
     /// </summary>
     private async Task<string> RunBatchAsync(string testId, string[] documentIds, string expectedState)
     {
-        var instanceId = await StartAsync(Workflow, new
+        var instanceId = await StartBatchInstanceAsync(testId, documentIds);
+        await RunProcessAsync(instanceId, expectedState);
+        return instanceId;
+    }
+
+    private Task<string> StartBatchInstanceAsync(string testId, string[] documentIds) =>
+        StartAsync(Workflow, new
         {
             testId,
             documents = documentIds.Select(id => new { id, url = $"https://example.invalid/{id}.pdf" }).ToArray()
         });
 
+    private async Task RunProcessAsync(string instanceId, string expectedState)
+    {
         await RunAcceptedAsync(Workflow, instanceId, ProcessTransition, settleTimeout: BatchBudget);
         await WaitForInstanceStateAsync(Workflow, instanceId, expectedState, timeout: BatchBudget);
-
-        return instanceId;
     }
 
+    /// <summary>Root keys the batch hop may add: the join's resultKey pair and the two stamp tasks' keys.</summary>
+    private static readonly string[] KeysTheBatchHopOwns =
+    [
+        "documentResults", "documentResultsSummary",                  // fan-out-documents-task (join.resultKey)
+        "versionBeforeFanOutBatch", "batchArmedAtUtc",                // fanout-stamp-before-task
+        "versionAfterFanOut", "batchSettledAtUtc",                    // fanout-stamp-task
+    ];
+
     /// <summary>
-    /// The invariant, asserted two independent ways.
+    /// The single-writer invariant, read from the data-history and task-journal surfaces.
     /// <para>
-    /// First from the version marks the flow stamps around the batch.
-    /// <c>versionBeforeFanOutBatch</c> is the row the pre-batch stamp task was about to supersede;
-    /// <c>versionAfterFanOut</c> is what the post-batch stamp task saw. Between those two reads
-    /// exactly two writes are permitted — the pre-batch stamp's own task result, and the entire
-    /// batch — so the patch delta must be 2. A batch that wrote per item would make it
-    /// <c>1 + itemCount</c>.
-    /// </para>
-    /// <para>
-    /// Second from the public data endpoint, which answers 200 with a null <c>data</c> body for a
-    /// version that does not exist (it does NOT 404, and it does NOT fall back to latest). Every
-    /// version on the line is enumerated: the pre-batch stamp's row (which is what verifies the
-    /// <c>+1</c> constant instead of trusting it), the batch's row, the post-batch stamp's row,
-    /// and then one past the head, which must NOT resolve.
+    /// (a) Exactly one new <c>InstancesData</c> row, one version bump past the pre-hop head, and it is
+    /// the row carrying <c>documentResults</c>. (b) The keys that row adds at the data root are a subset of
+    /// <see cref="KeysTheBatchHopOwns"/> and none of them is an item's response field or the inner task's
+    /// own slot. (c) The journal holds one batch row and one row per item
+    /// (<c>fan-out-documents-task#0..#N-1</c>, all on <c>process-documents</c>), the failed items with
+    /// <c>businessStatus: failed</c>.
     /// </para>
     /// </summary>
-    private async Task AssertOneVersionForTheBatchAsync(string instanceId, int itemCount)
+    private async Task AssertSingleWriterBatchAsync(
+        string instanceId, IReadOnlyList<DataRow> before, string[] documents, int[] failedIndexes)
     {
-        var attributes = await GetAttributesAsync(Workflow, instanceId);
+        // (a) one row for the whole hop
+        var after = await DataHistoryAsync(instanceId);
+        var added = after.Count - before.Count;
+        Assert.True(added == 1,
+            $"the process-documents hop added {added} instance-data rows " +
+            $"({string.Join(", ", before.Select(r => r.Version))} → {string.Join(", ", after.Select(r => r.Version))}) " +
+            $"for {documents.Length} items. Exactly ONE is required: a hop writes one data version, and the " +
+            "fan-out batch is single-writer by design — item handlers run with SuppressDataApply on discarded " +
+            "branch contexts and only the single batch output is merged.");
 
-        var before = RequireVersion(attributes, "versionBeforeFanOutBatch");
-        var after = RequireVersion(attributes, "versionAfterFanOut");
+        var previousHead = before[0];
+        var head = after[0];
+        Assert.True(head.IsLatest, $"newest data-history row {head.Version} is not flagged latest");
+        Assert.Equal(previousHead.Version, after[1].Version);
+        Assert.True(Bumped(previousHead.Version, head.Version),
+            $"the batch hop's row {head.Version} is not one version bump past the pre-hop head {previousHead.Version}");
+        Assert.True(head.Data.TryGetProperty("documentResults", out _),
+            $"the one row the hop added ({head.Version}) does not carry the batch output 'documentResults'");
 
-        Assert.True(before.Major == after.Major && before.Minor == after.Minor,
-            $"the batch changed the major/minor line ({before.Raw} → {after.Raw}); the single-write " +
-            "arithmetic below only holds along one patch line");
+        // (b) nothing but the owned keys at the root
+        var previousKeys = previousHead.Data.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var newKeys = head.Data.EnumerateObject().Select(p => p.Name).Where(k => !previousKeys.Contains(k)).ToArray();
+        var foreign = newKeys.Except(KeysTheBatchHopOwns, StringComparer.Ordinal).ToArray();
+        Assert.True(foreign.Length == 0,
+            $"the batch hop added root keys no task of the flow owns: {string.Join(", ", foreign)} — an item " +
+            "response (or the inner task's own slot) was merged into the instance data instead of only into " +
+            "the batch output 'documentResults'");
+        Assert.Equal(documents, ReadResults(head.Data).Select(Key).ToArray());
 
-        var batchWrites = after.Patch - before.Patch - 1;   // minus the pre-batch stamp's own write
+        // (c) the journal: one batch row + one row per item, failed items included
+        var journal = await TaskJournalAsync(instanceId);
+        var batchRows = journal.Where(t => t.TaskKey == BatchTaskKey).ToArray();
+        Assert.True(batchRows.Length == 1, $"expected one '{BatchTaskKey}' journal row, found {batchRows.Length}");
 
-        Assert.True(batchWrites == 1,
-            $"the fan-out batch produced {batchWrites} instance-data versions " +
-            $"({before.Raw} → {after.Raw}, of which 1 patch belongs to the pre-batch stamp task) " +
-            $"for {itemCount} items. Exactly ONE is required: the batch is single-writer by " +
-            "design — item handlers run with SuppressDataApply on discarded branch contexts and " +
-            "only the single batch output is merged. A count matching the item count means the " +
-            "per-item suppression is gone.");
+        var itemRows = journal.Where(t => t.TaskKey.StartsWith(BatchTaskKey + "#", StringComparison.Ordinal))
+            .OrderBy(t => t.TaskKey, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            Enumerable.Range(0, documents.Length).Select(i => $"{BatchTaskKey}#{i}").OrderBy(k => k, StringComparer.Ordinal),
+            itemRows.Select(t => t.TaskKey));
+        Assert.All(itemRows.Append(batchRows[0]), row => Assert.Equal(ProcessTransition, row.TransitionKey));
 
-        // Independent corroboration through the public API — the whole patch line, in order.
-        var stampRow = $"{before.Major}.{before.Minor}.{before.Patch + 1}";  // pre-batch stamp's own row
-        var batchRow = after.Raw;                                            // what the batch wrote
-        var head = $"{after.Major}.{after.Minor}.{after.Patch + 1}";         // post-batch stamp's own row
-        var beyondHead = $"{after.Major}.{after.Minor}.{after.Patch + 2}";
-
-        Assert.True(await DataVersionExistsAsync(instanceId, stampRow),
-            $"the pre-batch stamp's own row ({stampRow}) did not resolve — the +1 the arithmetic " +
-            "subtracts is not there, so the delta cannot be attributed");
-        Assert.True(await DataVersionExistsAsync(instanceId, batchRow),
-            $"the version the batch wrote ({batchRow}) did not resolve on the data endpoint");
-        Assert.True(await DataVersionExistsAsync(instanceId, head),
-            $"the head version ({head}) did not resolve on the data endpoint");
-        Assert.False(await DataVersionExistsAsync(instanceId, beyondHead),
-            $"a version beyond the head ({beyondHead}) resolved — the batch wrote more rows than " +
-            "the single-write invariant allows");
+        var failedKeys = failedIndexes.Select(i => $"{BatchTaskKey}#{i}").ToHashSet(StringComparer.Ordinal);
+        Assert.All(itemRows, row => Assert.True(
+            row.BusinessStatus == (failedKeys.Contains(row.TaskKey) ? "failed" : "success"),
+            $"journal row {row.TaskKey} has businessStatus '{row.BusinessStatus}'"));
     }
 
-    /// <summary>
-    /// True when the instance carries the named data version.
-    /// <para>
-    /// The orchestration data endpoint answers <c>200</c> with <c>"data": null</c> for an unknown
-    /// version rather than <c>404</c> (only the monitoring host 404s), so presence has to be read
-    /// off the body, not the status code. Note the runtime's version matching is prefix-tolerant —
-    /// <c>"1"</c> and <c>"1.0"</c> resolve to the highest matching line — which is exactly why every
-    /// probe here passes a full three-part version.
-    /// </para>
-    /// </summary>
-    private async Task<bool> DataVersionExistsAsync(string instanceId, string version)
-    {
-        var url = $"api/v1/core/workflows/{Workflow}/instances/{instanceId}/data?version={version}";
-        var (status, body) = await SendRawAsync(HttpMethod.Get, url, headers: Headers());
+    private const string BatchTaskKey = "fan-out-documents-task";
 
-        Assert.True(status == HttpStatusCode.OK,
-            $"data?version={version} answered {(int)status}: {body}");
+    /// <summary>
+    /// <c>to</c> is <c>from</c> bumped once on one component: the version strategy decides which component
+    /// moves, so any single +1 with lower components reset counts.
+    /// </summary>
+    private static bool Bumped(string from, string to)
+    {
+        static int[]? Parse(string v)
+        {
+            var parts = v.Split('-', '+')[0].Split('.');
+            return parts.Length == 3 && parts.All(p => int.TryParse(p, out _)) ? parts.Select(int.Parse).ToArray() : null;
+        }
+
+        var a = Parse(from);
+        var b = Parse(to);
+        if (a is null || b is null) return false;
+        return (b[0] == a[0] + 1 && b[1] == 0 && b[2] == 0)
+               || (b[0] == a[0] && b[1] == a[1] + 1 && b[2] == 0)
+               || (b[0] == a[0] && b[1] == a[1] && b[2] == a[2] + 1);
+    }
+
+    private sealed record DataRow(string Version, bool IsLatest, JsonElement Data);
+
+    private sealed record JournalRow(string TaskKey, string? TransitionKey, string? BusinessStatus);
+
+    /// <summary><c>GET …/data/history</c> with data, newest first (one row per <c>InstancesData</c> write).</summary>
+    private async Task<IReadOnlyList<DataRow>> DataHistoryAsync(string instanceId)
+    {
+        var (status, body) = await SendRawAsync(HttpMethod.Get,
+            $"api/v1/core/workflows/{Workflow}/instances/{instanceId}/data/history?page=1&pageSize=100&includeData=true",
+            headers: Headers());
+        Assert.True(status == HttpStatusCode.OK, $"data/history answered {(int)status}: {body}");
 
         using var document = JsonDocument.Parse(body);
-        return document.RootElement.TryGetProperty("data", out var data) &&
-               data.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
+        Assert.False(document.RootElement.TryGetProperty("hasNext", out var next) && next.GetBoolean(),
+            "data/history has more than 100 rows — the fixture writes a handful");
+        return document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(i => new DataRow(i.GetProperty("version").GetString() ?? "", i.GetProperty("isLatest").GetBoolean(),
+                i.GetProperty("data").Clone()))
+            .ToList();
+    }
+
+    /// <summary><c>GET …/functions/tasks</c> — the <c>InstanceTasks</c> journal, item rows included.</summary>
+    private async Task<IReadOnlyList<JournalRow>> TaskJournalAsync(string instanceId)
+    {
+        var (status, body) = await SendRawAsync(HttpMethod.Get,
+            $"api/v1/core/workflows/{Workflow}/instances/{instanceId}/functions/tasks", headers: Headers());
+        Assert.True(status == HttpStatusCode.OK, $"functions/tasks answered {(int)status}: {body}");
+
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(i => new JournalRow(i.GetProperty("taskKey").GetString() ?? "",
+                i.TryGetProperty("transitionKey", out var t) ? t.GetString() : null,
+                i.TryGetProperty("businessStatus", out var b) ? b.GetString() : null))
+            .ToList();
     }
 
     private static JsonElement[] ReadResults(JsonElement attributes)
@@ -285,30 +335,4 @@ public class FanOutDocumentsTests : WorkflowTestBase
         row.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? ""
             : "";
-
-    private static SemVer RequireVersion(JsonElement attributes, string key)
-    {
-        Assert.True(attributes.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String,
-            $"instance data carried no '{key}' — the version marks the invariant is measured with " +
-            "are missing, so the assertion below would be vacuous rather than passing");
-
-        var raw = value.GetString() ?? "";
-        var parts = raw.Split('.');
-
-        var major = 0;
-        var minor = 0;
-        var patch = 0;
-        var parsed = parts.Length >= 3 &&
-                     int.TryParse(parts[0], out major) &&
-                     int.TryParse(parts[1], out minor) &&
-                     // A version row may carry a prerelease/build suffix (1.0.3-rc+build); the
-                     // patch number is everything before the first '-' or '+'.
-                     int.TryParse(parts[2].Split('-', '+')[0], out patch);
-
-        Assert.True(parsed, $"'{key}' was not a parseable version: '{raw}'");
-
-        return new SemVer(raw, major, minor, patch);
-    }
-
-    private readonly record struct SemVer(string Raw, int Major, int Minor, int Patch);
 }

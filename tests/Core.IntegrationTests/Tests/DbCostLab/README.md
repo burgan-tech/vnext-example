@@ -81,7 +81,7 @@ column, and the test fails when a measured value is above it (values below are i
 ```
 
 Keys: any `Db.*` span name, `total`, `other`, `dataRows`, `taskRows`, `queue`. The committed file
-holds the 2026-12-02 baseline (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
+holds the Phase 2 numbers (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
 phase brings a number down. The row is written to the table before the
 ceiling is checked, so a breach still records its numbers.
 
@@ -123,7 +123,56 @@ VNEXT_BASE_URL=http://localhost:4201 dotnet test tests/Core.IntegrationTests --f
 
 ## Results
 
-### Baseline — 2026-12-02, vnext `master` @ `b1a03a70`
+> **This branch needs the single-commit-hop Phase 2 runtime** (vnext `claude/single-commit-hop-phase2-a98653`,
+> head `afc1a549` or later): `dbcost-ceilings.json` holds the Phase 2 numbers, so a runtime before Phase 2
+> fails `manual-hop`, `auto-chain`, `five-tasks`, `history-full` and most other rows on `total` / `dataRows`.
+
+### Phase comparison — total `Db.*` spans per request
+
+Phase 1 and Phase 2 numbers come from the coordinator's runs on those runtimes (Phase 2 re-run in this
+branch, § Phase 2 run); the baseline is the run below.
+
+| row | baseline `b1a03a70` | Phase 1 `5227196c` | Phase 2 `afc1a549` | InstancesData rows (baseline → Phase 2) | InstanceTasks rows (baseline → Phase 2) |
+|---|--:|--:|--:|--:|--:|
+| start-sync | 8 | 7 | **7** | 1 → 1 | 0 → 0 |
+| start-async | 18 | 17 | **16** | 1 → 1 | 0 → 0 |
+| manual-hop | 12 | 11 | **8** | 2 → 2 | 1 → 1 |
+| auto-chain | 18 | 10 | **9** | 1 → 1 | 0 → 0 |
+| five-tasks | 24 | 23 | **8** | 6 → 2 | 5 → 5 |
+| subflow | 42 | 34 | **33** | 2 → 2 | 0 → 0 |
+| subprocess-sync | 34 | 30 | **27** | 3 → 3 | 1 → 1 |
+| subprocess-later | 21 | 19 | **16** | 3 → 3 | 1 → 1 |
+| subprocess-later-callback | 16 | 14 | **13** | 3 → 3 | 1 → 1 |
+| history-none | 10 | 10 | **10** | 1 → 1 | 0 → 0 |
+| history-full | 18 | 15 | **10** | 3 → 2 | 2 → 2 |
+
+`dbcost-ceilings.json` holds the Phase 2 values for `total`, `dataRows` and `taskRows` (2026-12-03). The
+largest drops: `five-tasks` 24 → 8 (one data row per hop instead of one per task output, 6 → 2 rows
+including the start's), `auto-chain` 18 → 9, `history-full` 18 → 10 (now equal to `history-none`),
+`manual-hop` 12 → 8.
+
+
+### Phase 2 run — 2026-12-03, vnext `claude/single-commit-hop-phase2-a98653` @ `afc1a549`
+
+Locally built Phase 2 runtime (`http://localhost:4201`, fresh database, system package published),
+nothing else running. `DBCOST_ROUNDS=3`, 11/11 passed against the Phase 2 ceilings; all three rounds
+agreed on every row and every total equals the coordinator's Phase 2 numbers.
+
+| row | flow | call | hops | tasks | SELECT | UPDATE | INSERT | Query | LockAndReadHead | InsertInstanceData | other Db.* | total | InstancesData rows | InstanceTasks rows | queue Db.* (window) | traces | total per round |
+|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|
+| start-sync | dbcost-manual-hop | POST start?sync=true | 1 | 0 | 1 | 2 | 2 | 0 | 1 | 1 | 0 | **7** | 1 | 0 | 0 | 1 | 7 / 7 / 7 |
+| start-async | dbcost-manual-hop | POST start?sync=false | 1 | 0 | 7 | 3 | 4 | 0 | 1 | 1 | 0 | **16** | 1 | 0 | 3 | 1 | 16 / 16 / 16 |
+| manual-hop | dbcost-manual-hop | PATCH go (1 task) | 1 | 1 | 3 | 2 | 1 | 0 | 1 | 1 | 0 | **8** | 2 | 1 | 0 | 1 | 8 / 8 / 8 |
+| auto-chain | dbcost-auto-chain | PATCH go + 3 auto hops | 4 | 0 | 3 | 2 | 4 | 0 | 0 | 0 | 0 | **9** | 1 | 0 | 0 | 1 | 9 / 9 / 9 |
+| five-tasks | dbcost-five-tasks | PATCH go (5 tasks, 2 parallel) | 1 | 5 | 3 | 2 | 1 | 0 | 1 | 1 | 0 | **8** | 2 | 5 | 0 | 1 | 8 / 8 / 8 |
+| subflow | dbcost-subflow-parent | PATCH go → SubFlow S child finishes on its own | 4 | 0 | 17 | 5 | 7 | 0 | 2 | 2 | 0 | **33** | 2 | 0 | 8 | 5 | 33 / 33 / 33 |
+| subprocess-sync | dbcost-subprocess-parent | PATCH go-sync → SubProcess child finishes in the hop | 3 | 1 | 14 | 3 | 6 | 0 | 2 | 2 | 0 | **27** | 3 | 1 | 4 | 3 | 27 / 27 / 27 |
+| subprocess-later | dbcost-subprocess-parent | PATCH go-later → SubProcess child rests Active | 2 | 1 | 5 | 3 | 4 | 0 | 2 | 2 | 0 | **16** | 3 | 1 | 0 | 1 | 16 / 16 / 16 |
+| subprocess-later-callback | dbcost-subprocess-later | PATCH child finish → parent receives completion | 1 | 0 | 9 | 2 | 2 | 0 | 0 | 0 | 0 | **13** | 3 | 1 | 4 | 3 | 13 / 13 / 13 |
+| history-none | dbcost-history-none | POST start?sync=true (history: none, 2 onEntry tasks) | 2 | 2 | 4 | 3 | 1 | 0 | 1 | 1 | 0 | **10** | 1 | 0 | 0 | 1 | 10 / 10 / 10 |
+| history-full | dbcost-history-full | POST start?sync=true (same shape, full history) | 2 | 2 | 2 | 1 | 3 | 0 | 2 | 2 | 0 | **10** | 2 | 2 | 0 | 1 | 10 / 10 / 10 |
+
+### Baseline — 2026-12-02, vnext `master` @ `b1a03a70` (full table)
 
 Locally built `core` runtime (`http://localhost:4201`, fresh database `vNext_dbcost0`, system package
 published), OpenObserve reachable, nothing else running on the runtime (the queue column is exact).
@@ -156,8 +205,8 @@ Readings worth carrying into the phases:
 - `start-async` costs 10 more than `start-sync` (18 vs 8, +6 `SELECT`) plus 3 queue commands (job row).
 - SubFlow / SubProcess rows also pay queue bookkeeping (4–8 commands) that is not instance-attributable.
 
-`dbcost-ceilings.json` holds this baseline for `total` (highest round), `dataRows` and `taskRows`; a
-later phase may only go down. The queue column is deliberately not capped.
+The ceilings first held this baseline (`total` = highest round, `dataRows`, `taskRows`); they were
+lowered to the Phase 2 numbers on 2026-12-03. The queue column is deliberately not capped.
 
 ### Fixture history
 

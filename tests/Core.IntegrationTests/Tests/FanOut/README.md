@@ -19,59 +19,42 @@ eşikler): [`api-tests/fan-out-documents/README.md`](../../../../api-tests/fan-o
 | Test | İddia |
 | --- | --- |
 | `FiveDocuments_AllSucceed_ReachCompletedWithTheFullResultSet` | 5 doküman, hepsi başarılı; `documentResults` 5 satır, **index sırasında**; `{resultKey}Summary` = `{5,5,0,false}`; akış `documents-completed`. |
-| `TheWholeBatch_ProducesExactlyOneInstanceDataVersion` | Batch **tek** InstanceData sürümü üretti. |
-| `TheWholeBatch_ProducesExactlyOneInstanceDataVersion_EvenWhenItemsFail` | Aynısı kısmi başarısızlık altında. **Asıl regresyon riski burada:** her başarısız item'ın hatasını anında persist eden bir implementasyon mutlu yolu bozmadan degişmezi bozar. |
+| `TheWholeBatch_ProducesExactlyOneInstanceDataVersion` | Batch'i koşan hop **tek** `InstancesData` satırı ekler (pre-hop head + bir sürüm artışı, ötesinde satır yok); kökte yalnız akışın kendi task'larının anahtarları belirir (item yanıtı kökte ya da kendi anahtarı altında yok); journal'da 1 batch satırı + N item satırı (`fan-out-documents-task#0..#N-1`). |
+| `TheWholeBatch_ProducesExactlyOneInstanceDataVersion_EvenWhenItemsFail` | Aynısı kısmi başarısızlık altında; başarısız item'lar journal'da `businessStatus: failed` ile durur, yine tek satır. **Asıl regresyon riski burada:** her başarısız item'ın hatasını anında veriye uygulayan bir implementasyon mutlu yolu bozmadan degişmezi bozar. |
 | `TwoOfFiveFail_RoutesToPartialFailure_AndTheFailedRowsCarryErrorCodes` | `allSettled` altında instance Faulted **değil**, `documents-partial-failure`'a dallanır; özet `failed: 2`; başarısız satırların hepsi bir hata kodu taşır. |
 
-## Tek-yazim degismezi nasıl assert ediliyor
+## Tek-yazim degismezi nasıl assert ediliyor (single-commit hop, vnext Phase 2 — 2026-12-03)
 
-Orchestration host'unda sürüm geçmişi ucu **yok** (yalnız monitoring host'unda, port 4203 —
-SDK stack'i onu başlatmıyor). Bu yüzden akış kendi sürüm işaretlerini instance verisine yazıyor:
+vnext Phase 2 (`claude/single-commit-hop-phase2-a98653`, `afc1a549`) ile bir transition hop'u **tüm
+task'ları için tek** `InstancesData` satırı ve **tek** sürüm artışı yazar; task journal satırları
+hop'un flush'ında yazılır. Hop içindeki script'ler birleştirilmiş bellek içi veriyi ve hop'un tek
+bekleyen sürümünü görür. Bu yüzden eski enstrüman — batch'i iki damga task'ı (order 1 / order 3)
+arasına alıp `patch(versionAfterFanOut) - patch(versionBeforeFanOutBatch) == 2` hesabı — artık bir şey
+ölçmüyor (Phase 2'de fark 0). Testler aynı tasarım iddiasını — batch tek yazıcıdır, item handler'ları
+veriye dokunmaz — sürüm-başına-task varsaymadan, okuma yüzeylerinden kurar:
 
-Batch, `documents-processing` state girişinde iki damga task'ı arasında **sarılı** koşuyor:
+| | Yüzey | İddia |
+|---|---|---|
+| (a) | `GET …/instances/{id}/data/history?includeData=true` (en yeni önce) | `process-documents` hop'u (+ onu izleyen task'sız auto hop, veri yazmaz) **tam bir** satır ekler; yeni satır latest, pre-hop head'in bir sürüm artışı (`1.0.1 → 1.0.2`) ve `documentResults`'ı taşıyan satır |
+| (b) | Aynı satırın verisi | Hop'un köke eklediği anahtarlar yalnız `documentResults` / `documentResultsSummary` (join `resultKey`) ve damga task'larının anahtarları; item yanıt alanı (`pages`, `documentId`, …) ya da iç task'ın kendi slotu (`processDocumentTask`) kökte yok. Batch'in `variableKey`'i yok — çıktı yuvası `join.resultKey`'dir |
+| (c) | `GET …/instances/{id}/functions/tasks` | 1 adet `fan-out-documents-task` satırı + N adet `fan-out-documents-task#{index}` (**0 tabanlı**), hepsi `process-documents`'ta; başarısız item'lar `status: completed`, `businessStatus: failed` |
 
-- `versionBeforeFanOutBatch` — onEntry **order 1**; batch'ten hemen önceki `LatestData.Version`.
-- *(order 2 = batch)*
-- `versionAfterFanOut` — onEntry **order 3**; batch'ten hemen sonraki sürüm.
+Damga task'ları fixture'da (1.0.2, değişmedi) duruyor ama yalnız bilgi amaçlı anahtar yazıyor;
+hiçbir assertion onlara dayanmıyor.
 
-Aralarında başka hiçbir şey çalışmaz (transition yok, state değişimi yok). Her task sonucu bir
-patch artırdığı için iki damga arasında tam **iki** yazıma izin var — önce-damgasının kendi
-sonucu, ve tüm batch:
+**Phase 2 öncesi runtime'da** (task çıktısı başına bir veri sürümü) bu iki test **kırmızıdır**: hop
+üç satır ekler (önce-damgası, batch, sonra-damgası) ve (a) düşer. (b) ve (c) eski runtime'da da
+geçmeli, ama eski runtime'a karşı koşulmadı.
 
-```
-patch(versionAfterFanOut) - patch(versionBeforeFanOutBatch) == 2     ✔  (1 damga + 1 batch)
-                                                            == 1 + N ✘  item başına yazım
-```
+> `api-tests/fan-out-documents/fanout-load.py`'nin "yük altında tek-yazım" kontrolü hâlâ damga
+> aritmetiğini kullanıyor; Phase 2 runtime'ında o kontrol FAIL verir (fark 0). Güncellenmedi — ayrı iş.
 
-Ayrıca bağımsız bir sonda: `GET .../instances/{id}/data?version=X` var olmayan sürüm için **404
-vermez**, latest'a **düşmez** — `200` + `data: null` döner. Test patch hattının tamamını sayar:
-önce-damgasının satırı (`+1` sabitini **varsaymak yerine doğrular**), batch'in satırı, head, ve
-head'in bir ötesinin **olmadığı**.
+## Item journal
 
-> **Neden ayrı bir önce-damgası var?** Bu işi eskiden fan-out mapping'inin `OutputHandler`'ı
-> yapıyordu. O üye artık opsiyonel (vnext `4bd8941b`: default interface implementation `null`
-> döner ⇒ runtime'ın varsayılan paketlemesi devreye girer) ve senaryo bu geri-düşüşü fiilen test
-> edebilmek için handler'ı override etmeyi bıraktı. Varsayılan paketleme senaryo enstrümantasyonu
-> taşıyamaz, damga da bu yüzden kendi task'ına taşındı. **Handler'ı geri eklemeyin** — eklerseniz
-> testler runtime'ın çıktısını değil senaryonun kendi ürettiği çıktıyı doğrulamış olur.
-
-> **Bu iki testi ayrı ayrı değiştirmeyin.** `documents-processing` onEntry sırası
-> (damga → fan-out → damga) ölçümün tamamıdır. Araya bir task, bir transition ya da bir state
-> değişimi sokan her düzenleme farkı sessizce büyütür ve assertion "geçiyor" görünmeye devam
-> ederken hiçbir şeyi denetlemez.
-
-## Kapsam açığı — item journal (bilinçli)
-
-Item'lar `{fanOutTaskKey}#{index}` anahtarlı `InstanceTask` satırlarına yazılır
-(`FanOutTaskExecutor`: `JournalTaskKey = $"{task.Key}#{item.Index}"`), ama bu satırlar yalnızca
-monitoring host'unun `.../instances/{id}/tasks` ucundan (`taskDefinitionKey`) görünür. SDK ne o
-host'u başlatıyor ne de ucu sarmalıyor, bu yüzden assertion **uydurulmadı — yok**.
-
-Opt-in doğrulama:
-
-```bash
-python3 api-tests/fan-out-documents/fanout-load.py --monitor-url http://localhost:4203
-```
+Item'lar `{fanOutTaskKey}#{index}` anahtarlı `InstanceTask` satırlarıdır
+(`FanOutTaskExecutor`: `JournalTaskKey = $"{task.Key}#{item.Index}"`) ve artık orchestration host'unun
+`functions/tasks` fonksiyonundan okunur — eski "yalnız monitoring host'unda görünür" kapsam açığı
+kapandı, (c) bunu assert eder.
 
 ---
 
