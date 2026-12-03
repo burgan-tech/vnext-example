@@ -81,7 +81,7 @@ column, and the test fails when a measured value is above it (values below are i
 ```
 
 Keys: any `Db.*` span name, `total`, `other`, `dataRows`, `taskRows`, `queue`. The committed file
-holds the Phase 2 numbers (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
+holds the Phase 4 numbers (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
 phase brings a number down. The row is written to the table before the
 ceiling is checked, so a breach still records its numbers.
 
@@ -123,33 +123,41 @@ VNEXT_BASE_URL=http://localhost:4201 dotnet test tests/Core.IntegrationTests --f
 
 ## Results
 
-> **This branch needs the single-commit-hop Phase 2 runtime** (vnext `claude/single-commit-hop-phase2-a98653`,
-> head `afc1a549` or later): `dbcost-ceilings.json` holds the Phase 2 numbers, so a runtime before Phase 2
-> fails `manual-hop`, `auto-chain`, `five-tasks`, `history-full` and most other rows on `total` / `dataRows`.
+> **This branch needs the single-commit-hop Phase 4 runtime** (vnext `claude/single-commit-hop-phase4-0ee862`,
+> `46b2e3fe` or later): `dbcost-ceilings.json` holds the Phase 4 numbers, so a Phase 2/3 runtime fails
+> `subprocess-sync` and `subprocess-later` on `total`, and a runtime before Phase 2 fails most rows.
 
 ### Phase comparison — total `Db.*` spans per request
 
-Phase 1 and Phase 2 numbers come from the coordinator's runs on those runtimes (Phase 2 re-run in this
-branch, § Phase 2 run); the baseline is the run below.
+Phase 1, Phase 2 and Phase 4 numbers come from the coordinator's runs on those runtimes (Phase 2 re-run in this
+branch, § Phase 2 run; Phase 4 `46b2e3fe`, 3 rounds); the baseline is the run below. Phase 3 (failure = discard)
+changes only the failure path and is not measured separately.
 
-| row | baseline `b1a03a70` | Phase 1 `5227196c` | Phase 2 `afc1a549` | InstancesData rows (baseline → Phase 2) | InstanceTasks rows (baseline → Phase 2) |
-|---|--:|--:|--:|--:|--:|
-| start-sync | 8 | 7 | **7** | 1 → 1 | 0 → 0 |
-| start-async | 18 | 17 | **16** | 1 → 1 | 0 → 0 |
-| manual-hop | 12 | 11 | **8** | 2 → 2 | 1 → 1 |
-| auto-chain | 18 | 10 | **9** | 1 → 1 | 0 → 0 |
-| five-tasks | 24 | 23 | **8** | 6 → 2 | 5 → 5 |
-| subflow | 42 | 34 | **33** | 2 → 2 | 0 → 0 |
-| subprocess-sync | 34 | 30 | **27** | 3 → 3 | 1 → 1 |
-| subprocess-later | 21 | 19 | **16** | 3 → 3 | 1 → 1 |
-| subprocess-later-callback | 16 | 14 | **13** | 3 → 3 | 1 → 1 |
-| history-none | 10 | 10 | **10** | 1 → 1 | 0 → 0 |
-| history-full | 18 | 15 | **10** | 3 → 2 | 2 → 2 |
+| row | baseline `b1a03a70` | Phase 1 `5227196c` | Phase 2 `afc1a549` | Phase 4 `46b2e3fe` | InstancesData rows (baseline → Phase 2) | InstanceTasks rows (baseline → Phase 2) |
+|---|--:|--:|--:|--:|--:|--:|
+| start-sync | 8 | 7 | 7 | **7** | 1 → 1 | 0 → 0 |
+| start-async | 18 | 17 | 16 | **16** | 1 → 1 | 0 → 0 |
+| manual-hop | 12 | 11 | 8 | **8** | 2 → 2 | 1 → 1 |
+| auto-chain | 18 | 10 | 9 | **9** | 1 → 1 | 0 → 0 |
+| five-tasks | 24 | 23 | 8 | **8** | 6 → 2 | 5 → 5 |
+| subflow | 42 | 34 | 33 | **33** | 2 → 2 | 0 → 0 |
+| subprocess-sync | 34 | 30 | 27 | **25** | 3 → 3 | 1 → 1 |
+| subprocess-later | 21 | 19 | 16 | **14** | 3 → 3 | 1 → 1 |
+| subprocess-later-callback | 16 | 14 | 13 | **13** | 3 → 3 | 1 → 1 |
+| history-none | 10 | 10 | 10 | **10** | 1 → 1 | 0 → 0 |
+| history-full | 18 | 15 | 10 | **10** | 3 → 2 | 2 → 2 |
 
-`dbcost-ceilings.json` holds the Phase 2 values for `total`, `dataRows` and `taskRows` (2026-12-03). The
-largest drops: `five-tasks` 24 → 8 (one data row per hop instead of one per task output, 6 → 2 rows
+Phase 2 (the ceilings' values until Phase 4) brought the largest drops: `five-tasks` 24 → 8 (one data row per hop instead of one per task output, 6 → 2 rows
 including the start's), `auto-chain` 18 → 9, `history-full` 18 → 10 (now equal to `history-none`),
 `manual-hop` 12 → 8.
+
+Phase 4 (SubProcess correlation joins the hop flush, early terminal events redelivered while a pending record
+lives) lowers the two SubProcess rows by 2 each — `subprocess-sync` 27 → 25, `subprocess-later` 16 → 14: the
+`FindWithAllCorrelationsAsync` SELECT and the mid-hop `SaveChanges` are gone (its rows join the flush batch). The
+pending record is a Redis SET, not a `Db.*` span. A child completion that arrives before the parent's flush now
+settles on a redelivery, outside the request window (SubProcessHopLab S1). Every other row is unchanged; the
+ceilings hold these values since 2026-12-03. One `subflow` round in the coordinator's Phase 4 run measured 38 instead of 33
+(33 / 33 / 38), not reproduced or explained; the ceiling stays 33.
 
 
 ### Phase 2 run — 2026-12-03, vnext `claude/single-commit-hop-phase2-a98653` @ `afc1a549`
@@ -206,7 +214,8 @@ Readings worth carrying into the phases:
 - SubFlow / SubProcess rows also pay queue bookkeeping (4–8 commands) that is not instance-attributable.
 
 The ceilings first held this baseline (`total` = highest round, `dataRows`, `taskRows`); they were
-lowered to the Phase 2 numbers on 2026-12-03. The queue column is deliberately not capped.
+lowered to the Phase 2 numbers, then (`subprocess-sync`, `subprocess-later`) to Phase 4, on 2026-12-03. The
+queue column is deliberately not capped.
 
 ### Fixture history
 

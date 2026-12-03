@@ -1,0 +1,134 @@
+{
+  "key": "sp-early-parent",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "subprocess-hop-lab",
+    "subprocess",
+    "parent",
+    "s1"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "sp-early-parent"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "sp-a",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "sp-a",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sp-a"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "go",
+            "target": "sp-b",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "go"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "sp-subprocess",
+                  "domain": "core",
+                  "flow": "sys-tasks",
+                  "version": "1.0.0"
+                },
+                "mapping": {
+                  "location": "./src/SphStartEarlyChildMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYzsKdXNpbmcgU3lzdGVtLkR5bmFtaWM7CnVzaW5nIFN5c3RlbS5UaHJlYWRpbmcuVGFza3M7CnVzaW5nIEJCVC5Xb3JrZmxvdy5EZWZpbml0aW9uczsKdXNpbmcgQkJULldvcmtmbG93LlNjcmlwdGluZzsKCi8vLyA8c3VtbWFyeT4KLy8vIHN1YnByb2Nlc3MtaG9wLWxhYiBTMTogc3RhcnRzIHNwLWVhcmx5LWNoaWxkIHRocm91Z2ggYSBTWU5DIHNhbWUtZG9tYWluIFN1YlByb2Nlc3MgdGFzay4gVGhlIGNoaWxkIHJ1bnMgc3RyYWlnaHQKLy8vIHRvIGl0cyBGaW5pc2ggc3RhdGUgaW5zaWRlIGl0cyBvd24gc3RhcnQsIHNvIGl0cyB0ZXJtaW5hbCBldmVudCBjYW4gcmVhY2ggdGhlIHBhcmVudCdzIGRvbWFpbiBiZWZvcmUgdGhlIHBhcmVudCdzCi8vLyBob3AgaGFzIGNvbW1pdHRlZCB0aGUgUCBjb3JyZWxhdGlvbi4gUmVjb3JkcyB0aGUgY2hpbGQgaWQgc28gdGhlIHRlc3QgY2FuIG1hdGNoIHRoZSBjb3JyZWxhdGlvbi4KLy8vIDwvc3VtbWFyeT4KcHVibGljIGNsYXNzIFNwaFN0YXJ0RWFybHlDaGlsZE1hcHBpbmcgOiBTY3JpcHRCYXNlLCBJTWFwcGluZwp7CiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gSW5wdXRIYW5kbGVyKFdvcmtmbG93VGFzayB0YXNrLCBTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgdmFyIHN1YiA9IHRhc2sgYXMgU3ViUHJvY2Vzc1Rhc2s7CiAgICAgICAgaWYgKHN1YiA9PSBudWxsKSB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigiVGFzayBtdXN0IGJlIGEgU3ViUHJvY2Vzc1Rhc2siKTsKCiAgICAgICAgc3ViLlNldERvbWFpbigiY29yZSIpOwogICAgICAgIHN1Yi5TZXRGbG93KCJzcC1lYXJseS1jaGlsZCIpOwogICAgICAgIHN1Yi5TZXRWZXJzaW9uKCIxLjAuMCIpOwogICAgICAgIHN1Yi5TZXRCb2R5KG5ldyB7IHBhcmVudElkID0gY29udGV4dC5JbnN0YW5jZS5JZC5Ub1N0cmluZygpIH0pOwogICAgICAgIHN1Yi5TZXRTeW5jKHRydWUpOwogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIC8vIFNhbWUtZG9tYWluIHN0YXJ0IG91dHB1dCBuZXN0cyB1bmRlciBkYXRhLnZhbHVlOyByZWFkIHRoZSBmbGF0IHNoYXBlIHRvby4KICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICBvYmplY3QgaWQgPSBudWxsOwogICAgICAgIHRyeSB7IGlkID0gY29udGV4dC5Cb2R5Py5kYXRhPy52YWx1ZT8uaWQ7IH0gY2F0Y2ggeyB9CiAgICAgICAgaWYgKGlkID09IG51bGwpIHsgdHJ5IHsgaWQgPSBjb250ZXh0LkJvZHk/LmRhdGE/LmlkOyB9IGNhdGNoIHsgfSB9CgogICAgICAgIGR5bmFtaWMgcmVzdWx0ID0gbmV3IEV4cGFuZG9PYmplY3QoKTsKICAgICAgICAoKElEaWN0aW9uYXJ5PHN0cmluZywgb2JqZWN0PilyZXN1bHQpWyJjaGlsZElkIl0gPSBpZD8uVG9TdHJpbmcoKTsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSB7IERhdGEgPSByZXN1bHQgfSk7CiAgICB9Cn0K"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sp-b",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sp-b"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "finish",
+            "target": "sp-done",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "finish"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      },
+      {
+        "key": "sp-done",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sp-done"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}
