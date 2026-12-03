@@ -1,0 +1,148 @@
+{
+  "key": "sp-discard",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "subprocess-hop-lab",
+    "subprocess",
+    "parent",
+    "s4",
+    "deliberate-failure"
+  ],
+  "attributes": {
+    "type": "F",
+    "timeout": null,
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "sp-discard"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "sd-a",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "start"
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "sd-a",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sd-a"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "go",
+            "target": "sd-b",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "go"
+              }
+            ],
+            "onExecutionTasks": [
+              {
+                "order": 1,
+                "task": {
+                  "key": "sp-subprocess",
+                  "domain": "core",
+                  "flow": "sys-tasks",
+                  "version": "1.0.0"
+                },
+                "mapping": {
+                  "location": "./src/SphStartDiscardChildMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWhvcC1sYWIgUzQ6IG9yZGVyIDEgb2YgdGhlIGRpc2NhcmRlZCBob3AuIFN0YXJ0cyBzcC1kaXNjYXJkLWNoaWxkIChzYW1lIGRvbWFpbiwgc3luYykgYW5kIGhhbmRzIGl0IHRoZQovLy8gcGFyZW50IGlkOyB0aGUgb3JkZXItMiB0YXNrIHRoZW4gZmFpbHMsIHNvIHRoZSBob3AgaXMgZGlzY2FyZGVkIGFuZCBpdHMgb3duIG91dHB1dCAoYW5kIGRhdGEpIG5ldmVyIGxhbmRzLiBUaGUKLy8vIHRlc3QgZmluZHMgdGhlIGNoaWxkcmVuIGJ5IHRoZSBwYXJlbnRJZCBhdHRyaWJ1dGUgdGhleSBjYXJyeSwgbm90IHRocm91Z2ggdGhlIHBhcmVudC4KLy8vIDwvc3VtbWFyeT4KcHVibGljIGNsYXNzIFNwaFN0YXJ0RGlzY2FyZENoaWxkTWFwcGluZyA6IFNjcmlwdEJhc2UsIElNYXBwaW5nCnsKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBJbnB1dEhhbmRsZXIoV29ya2Zsb3dUYXNrIHRhc2ssIFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICB2YXIgc3ViID0gdGFzayBhcyBTdWJQcm9jZXNzVGFzazsKICAgICAgICBpZiAoc3ViID09IG51bGwpIHRocm93IG5ldyBJbnZhbGlkT3BlcmF0aW9uRXhjZXB0aW9uKCJUYXNrIG11c3QgYmUgYSBTdWJQcm9jZXNzVGFzayIpOwoKICAgICAgICBzdWIuU2V0RG9tYWluKCJjb3JlIik7CiAgICAgICAgc3ViLlNldEZsb3coInNwLWRpc2NhcmQtY2hpbGQiKTsKICAgICAgICBzdWIuU2V0VmVyc2lvbigiMS4wLjAiKTsKICAgICAgICBzdWIuU2V0Qm9keShuZXcgeyBwYXJlbnRJZCA9IGNvbnRleHQuSW5zdGFuY2UuSWQuVG9TdHJpbmcoKSB9KTsKICAgICAgICBzdWIuU2V0U3luYyh0cnVlKTsKICAgICAgICByZXR1cm4gVGFzay5Gcm9tUmVzdWx0KG5ldyBTY3JpcHRSZXNwb25zZSgpKTsKICAgIH0KCiAgICBwdWJsaWMgVGFzazxTY3JpcHRSZXNwb25zZT4gT3V0cHV0SGFuZGxlcihTY3JpcHRDb250ZXh0IGNvbnRleHQpCiAgICB7CiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9Cn0K"
+                }
+              },
+              {
+                "order": 2,
+                "task": {
+                  "key": "sp-fail",
+                  "domain": "core",
+                  "flow": "sys-tasks",
+                  "version": "1.0.0"
+                },
+                "mapping": {
+                  "location": "./src/SphFailMapping.csx",
+                  "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBzdWJwcm9jZXNzLWhvcC1sYWIgUzQ6IG9yZGVyIDIgb2YgdGhlIGRpc2NhcmRlZCBob3AuIEFsd2F5cyB0aHJvd3MgYW5kIHRoZSB0cmFuc2l0aW9uIGNhcnJpZXMgbm8gZXJyb3IgYm91bmRhcnksCi8vLyBzbyB0aGUgaG9wIGZhaWxzIHVuaGFuZGxlZDogdGhlIGluc3RhbmNlIGZhdWx0cyBhdCB0aGUgc291cmNlIHN0YXRlIGFuZCB0aGUgd2hvbGUgaG9wIGlzIGRpc2NhcmRlZC4KLy8vIDwvc3VtbWFyeT4KcHVibGljIGNsYXNzIFNwaEZhaWxNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHJldHVybiBUYXNrLkZyb21SZXN1bHQobmV3IFNjcmlwdFJlc3BvbnNlKCkpOwogICAgfQoKICAgIHB1YmxpYyBUYXNrPFNjcmlwdFJlc3BvbnNlPiBPdXRwdXRIYW5kbGVyKFNjcmlwdENvbnRleHQgY29udGV4dCkKICAgIHsKICAgICAgICB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigic3VicHJvY2Vzcy1ob3AtbGFiOiBkZWxpYmVyYXRlIGZhaWx1cmUgYWZ0ZXIgdGhlIFN1YlByb2Nlc3MgdGFzayIpOwogICAgfQp9Cg=="
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sd-b",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sd-b"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "finish",
+            "target": "sd-done",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "finish"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      },
+      {
+        "key": "sd-done",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Minor",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "sd-done"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}

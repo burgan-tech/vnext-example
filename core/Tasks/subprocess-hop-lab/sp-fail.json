@@ -1,0 +1,17 @@
+{
+  "key": "sp-fail",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-tasks",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "subprocess-hop-lab",
+    "script-task",
+    "deliberate-failure"
+  ],
+  "attributes": {
+    "type": "7",
+    "config": {}
+  }
+}

@@ -30,12 +30,12 @@
     "taskRows": 0
   },
   "subprocess-sync": {
-    "total": 27,
+    "total": 25,
     "dataRows": 3,
     "taskRows": 1
   },
   "subprocess-later": {
-    "total": 16,
+    "total": 14,
     "dataRows": 3,
     "taskRows": 1
   },
