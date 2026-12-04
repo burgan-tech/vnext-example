@@ -1,0 +1,101 @@
+{
+  "key": "jpl-protected-master",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab",
+    "master"
+  ],
+  "attributes": {
+    "type": "master",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab master schema (encryption, storage, computed)"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:jpl-protected-master",
+      "title": "JSON Patch Lab protected master schema",
+      "description": "Fields the platform owns or protects (vnext#1233): contact.email is encrypted at rest (the auditor reads it clear), contact.taxId is hashed on write, customer.fullName is computed by the runtime on read, scan is a file field written through the files endpoint.",
+      "type": "object",
+      "properties": {
+        "caseRef": {
+          "type": "string"
+        },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "string",
+              "x-encryption": {
+                "type": "encrypt",
+                "roles": [
+                  {
+                    "role": "morph-idm.auditor",
+                    "grant": "allow"
+                  }
+                ],
+                "purpose": "PII"
+              }
+            },
+            "taxId": {
+              "type": "string",
+              "x-encryption": {
+                "type": "hash",
+                "purpose": "PII-Identification"
+              }
+            },
+            "city": {
+              "type": "string"
+            }
+          }
+        },
+        "customer": {
+          "type": "object",
+          "properties": {
+            "firstName": {
+              "type": "string"
+            },
+            "lastName": {
+              "type": "string"
+            },
+            "fullName": {
+              "type": "string",
+              "x-computed": {
+                "evaluatedBy": "runtime",
+                "fallback": {
+                  "join": {
+                    "fields": [
+                      "firstName",
+                      "lastName"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "scan": {
+          "type": "object",
+          "x-storage": {
+            "binding": "vnext-blob-local"
+          },
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    }
+  }
+}

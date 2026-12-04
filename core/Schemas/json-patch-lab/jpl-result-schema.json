@@ -1,0 +1,35 @@
+{
+  "key": "jpl-result-schema",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab",
+    "transition-schema"
+  ],
+  "attributes": {
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab transition schema (validates the patched result)"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:jpl-result-schema",
+      "title": "JSON Patch Lab result",
+      "description": "On a JSON Patch updateData the transition schema validates the RESULT, not the operations: caseRef must stay a string.",
+      "type": "object",
+      "required": [
+        "caseRef"
+      ],
+      "properties": {
+        "caseRef": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "key": "jpl-documents-schema",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab",
+    "transition-schema"
+  ],
+  "attributes": {
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab transition schema of a scoped updateData (validates the /documents subtree)"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:jpl-documents-schema",
+      "title": "JSON Patch Lab documents",
+      "description": "With scope /documents the transition schema validates the subtree at the scope: every document needs a string title.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "key": "jpl-visible-schema",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab",
+    "transition-schema"
+  ],
+  "attributes": {
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab transition schema written for callers who cannot see audit"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:jpl-visible-schema",
+      "title": "JSON Patch Lab visible result",
+      "description": "Closed (additionalProperties false) and without audit: it validates the result AS THE CALLER SEES IT, so a caller who cannot see audit passes and the auditor, who sees it, does not.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caseRef"
+      ],
+      "properties": {
+        "caseRef": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "array"
+        },
+        "customer": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

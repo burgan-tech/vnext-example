@@ -1,0 +1,72 @@
+{
+  "key": "jpl-secure-master",
+  "version": "1.0.0",
+  "domain": "core",
+  "flow": "sys-schemas",
+  "flowVersion": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab",
+    "master"
+  ],
+  "attributes": {
+    "type": "master",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab master schema (field security)"
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:vnext:res:schema:core:jpl-secure-master",
+      "title": "JSON Patch Lab master schema",
+      "description": "Field rules a JSON Patch must respect (vnext#1233): audit is hidden from everyone but the auditor (x-roles); customer.pan is masked for every caller (x-masking); the rest is unguarded.",
+      "type": "object",
+      "properties": {
+        "caseRef": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "audit": {
+          "type": "string",
+          "description": "Only the auditor sees it. A patch from any other caller may not touch it.",
+          "x-roles": [
+            {
+              "role": "morph-idm.auditor",
+              "grant": "allow"
+            }
+          ]
+        },
+        "customer": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "pan": {
+              "type": "string",
+              "description": "Masked for every caller (keepLast 4): a patch may overwrite the leaf, never replace its container.",
+              "x-masking": {
+                "operator": "mask",
+                "params": {
+                  "keepLast": 4
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

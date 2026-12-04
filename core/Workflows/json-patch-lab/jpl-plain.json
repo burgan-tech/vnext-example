@@ -1,0 +1,146 @@
+{
+  "key": "jpl-plain",
+  "flow": "sys-flows",
+  "flowVersion": "1.0.0",
+  "domain": "core",
+  "version": "1.0.0",
+  "tags": [
+    "integration-test",
+    "json-patch-lab"
+  ],
+  "attributes": {
+    "type": "F",
+    "labels": [
+      {
+        "language": "en-US",
+        "label": "JSON Patch Lab - plain"
+      }
+    ],
+    "functions": [],
+    "features": [],
+    "extensions": [],
+    "startTransition": {
+      "key": "start",
+      "target": "ready",
+      "triggerType": 0,
+      "versionStrategy": "Major",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Start"
+        }
+      ]
+    },
+    "updateData": {
+      "key": "jpl-update",
+      "target": "$self",
+      "triggerType": 0,
+      "versionStrategy": "Minor",
+      "labels": [
+        {
+          "language": "en-US",
+          "label": "Update data"
+        }
+      ],
+      "inputFormat": {
+        "type": "json-patch"
+      },
+      "onExecutionTasks": [
+        {
+          "order": 1,
+          "task": {
+            "key": "script-task",
+            "domain": "core",
+            "version": "1.0.0",
+            "flow": "sys-tasks"
+          },
+          "mapping": {
+            "location": "./src/JplFailOnHeaderMapping.csx",
+            "code": "dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nLlRhc2tzOwp1c2luZyBCQlQuV29ya2Zsb3cuRGVmaW5pdGlvbnM7CnVzaW5nIEJCVC5Xb3JrZmxvdy5TY3JpcHRpbmc7CgovLy8gPHN1bW1hcnk+Ci8vLyBqc29uLXBhdGNoLWxhYjogdGhlIHVwZGF0ZURhdGEgaG9wJ3Mgb25FeGVjdXRpb24gc2NyaXB0IHRhc2suIEl0IGZhaWxzIHdoZW4gdGhlIFJFUVVFU1QgY2FycmllcyB0aGUgaGVhZGVyCi8vLyA8Yz54LWpwbC1mYWlsOiAxPC9jPiBhbmQgZG9lcyBub3RoaW5nIG90aGVyd2lzZSDigJQgc28gYSB0ZXN0IGNhbiBmYXVsdCB0aGUgaG9wIEFGVEVSIGl0cyBKU09OIFBhdGNoIHdhcyBhcHBsaWVkLCB0aGVuCi8vLyByZXRyeSBpdCB3aXRoIGEgcmVxdWVzdCB0aGF0IGRvZXMgbm90IGNhcnJ5IHRoZSBoZWFkZXIgKGEgcmV0cnkgcnVucyB3aXRoIGl0cyBvd24gaGVhZGVycykuCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBjbGFzcyBKcGxGYWlsT25IZWFkZXJNYXBwaW5nIDogU2NyaXB0QmFzZSwgSU1hcHBpbmcKewogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IElucHV0SGFuZGxlcihXb3JrZmxvd1Rhc2sgdGFzaywgU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHN0cmluZz8gZmFpbCA9IG51bGw7CiAgICAgICAgdHJ5CiAgICAgICAgewogICAgICAgICAgICBmYWlsID0gKHN0cmluZz8pY29udGV4dC5IZWFkZXJzWyJ4LWpwbC1mYWlsIl07CiAgICAgICAgfQogICAgICAgIGNhdGNoIChFeGNlcHRpb24pCiAgICAgICAgewogICAgICAgICAgICAvLyBoZWFkZXIgYWJzZW50IG9uIHRoaXMgcmVxdWVzdAogICAgICAgIH0KCiAgICAgICAgaWYgKGZhaWwgPT0gIjEiKQogICAgICAgICAgICB0aHJvdyBuZXcgSW52YWxpZE9wZXJhdGlvbkV4Y2VwdGlvbigianNvbi1wYXRjaC1sYWI6IGZhaWxpbmcgYWZ0ZXIgdGhlIHBhdGNoLCBhcyB0aGUgcmVxdWVzdCBhc2tlZCAoeC1qcGwtZmFpbDogMSkiKTsKCiAgICAgICAgcmV0dXJuIFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7CiAgICB9CgogICAgcHVibGljIFRhc2s8U2NyaXB0UmVzcG9uc2U+IE91dHB1dEhhbmRsZXIoU2NyaXB0Q29udGV4dCBjb250ZXh0KQogICAgICAgID0+IFRhc2suRnJvbVJlc3VsdChuZXcgU2NyaXB0UmVzcG9uc2UoKSk7Cn0K"
+          }
+        }
+      ]
+    },
+    "states": [
+      {
+        "key": "ready",
+        "stateType": 1,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Ready"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "jpl-touch",
+            "target": "touched",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Touch (merge body)"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      },
+      {
+        "key": "touched",
+        "stateType": 2,
+        "subType": 0,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Touched"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": [
+          {
+            "key": "jpl-close",
+            "target": "closed",
+            "triggerType": 0,
+            "versionStrategy": "Minor",
+            "labels": [
+              {
+                "language": "en-US",
+                "label": "Close"
+              }
+            ],
+            "onExecutionTasks": []
+          }
+        ]
+      },
+      {
+        "key": "closed",
+        "stateType": 3,
+        "subType": 1,
+        "versionStrategy": "Major",
+        "labels": [
+          {
+            "language": "en-US",
+            "label": "Closed"
+          }
+        ],
+        "view": null,
+        "subFlow": null,
+        "onEntries": [],
+        "onExits": [],
+        "transitions": []
+      }
+    ]
+  }
+}
