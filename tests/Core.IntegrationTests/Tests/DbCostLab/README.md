@@ -98,8 +98,8 @@ column, and the test fails when a measured value is above it (values below are i
 ```
 
 Keys: any `Db.*` span name, `total`, `other`, `dataRows`, `taskRows`, `queue`. The committed file
-holds the Phase 4 numbers (§ Results) for `total`, `dataRows` and `taskRows`; lower an entry when a
-phase brings a number down. The row is written to the table before the
+holds the Phase 5B numbers (§ Results) for `total`, plus `dataRows` and `taskRows` on the write rows;
+lower an entry when a phase brings a number down. The row is written to the table before the
 ceiling is checked, so a breach still records its numbers.
 
 ## When OpenObserve is missing
@@ -140,10 +140,48 @@ VNEXT_BASE_URL=http://localhost:4201 dotnet test tests/Core.IntegrationTests --f
 
 ## Results
 
-> **This branch needs the single-commit-hop Phase 5A runtime** (vnext `claude/single-commit-hop-phase5a-d5cb28`,
-> `af795690` or later). The write rows hold the Phase 4 numbers (5A leaves them unchanged). The read rows hold
-> the 5A numbers, so an older runtime fails `get-instance-304` (and `-rowsec`), and its `?version=` rows read every
-> body. A Phase 2/3 runtime also fails `subprocess-sync` and `subprocess-later`.
+> **This branch needs the single-commit-hop Phase 5B runtime** (vnext `claude/single-commit-hop-phase5b-85cff3`,
+> `3aa98f34` or later). Every ceiling holds the 5B measurement (§ Phase 5B run). On a Phase 5A runtime every write
+> row fails (each one is lower on 5B), and so do `get-instance-200`, both `?version=` rows and, by the handoff's
+> 5A estimate of 3, `get-instance-200-extended`. An older runtime fails more.
+
+### Phase 5B run — 2026-12-04, vnext `claude/single-commit-hop-phase5b-85cff3` @ `3aa98f34`
+
+The coordinator's run: fresh database, `DBCOST_ROUNDS=3`, the rest of the suite green with the 5A expectations
+(871 passed, 0 failed, 133 skipped). Phase 5B removes database round trips only; no body or status changes
+(handoff `single-commit-hop-fewer-reads.md`). The "from code" column is the handoff's estimate, worked out from
+the code and the 5A traces, not measured.
+
+| row | 5A ceiling | 5B from code (handoff) | **5B measured** | per round |
+|---|--:|--:|--:|---|
+| start-sync | 7 | 6 | **6** | 6 / 6 / 6 |
+| start-async | 16 | 11 | **11** | 11 / 11 / 11 |
+| manual-hop | 8 | 5 | **5** | 5 / 5 / 5 |
+| auto-chain | 9 | 7 | **7** | 7 / 7 / 7 |
+| five-tasks | 8 | 5 | **5** | 5 / 5 / 5 |
+| subflow | 33 | 25 | **26** | 26 / 26 / 25 |
+| subprocess-sync | 25 | 13 | **13** | 13 / 13 / 13 |
+| subprocess-later | 14 | 10 | **10** | 10 / 10 / 10 |
+| subprocess-later-callback | 13 | 9 | **9** | 9 / 9 / 9 |
+| history-none | 10 | 9 | **9** | 9 / 9 / 9 |
+| history-full | 10 | 9 | **9** | 9 / 9 / 9 |
+| get-instance-304 | 1 | unchanged | **1** | 1 / 1 / 1 |
+| get-instance-304-rowsec | 2 | unchanged | **2** | 2 / 2 / 2 |
+| get-instance-200 | 2 | 1 (no open child correlation) | **1** | 1 / 1 / 1 |
+| get-instance-200-extended | 3 (handoff, unmeasured) | — | **2** | 2 / 2 / 2 |
+| data-function-304 | 1 | unchanged | **1** | 1 / 1 / 1 |
+| state-function-304 | 1 | unchanged | **1** | 1 / 1 / 1 |
+| get-instance-version | 4 | unchanged | **3** | 3 / 3 / 3 |
+| data-function-version | 4 | unchanged | **3** | 3 / 3 / 3 |
+
+`dataRows` / `taskRows` are unchanged on every row. Every ceiling is now the measured value (`subflow`: the
+highest round, 26). Three rows differ from the handoff's estimate:
+- **`subflow` measured 26 (one round 25), one above the estimate of 25.** The handoff asks for a row that measures
+  higher to be reported, not hidden; the ceiling is 26 and the gap is for the runtime side to explain.
+- **`get-instance-version` and `data-function-version` dropped 4 → 3** where the handoff expected no change. The
+  likely cause is change 1 (open correlations read only when the instance has one); not checked in the spans.
+- **`get-instance-200-extended` measured 2**, below the handoff's 3 for a flow-defined extension. The row still
+  answers 200 (it asserts the status).
 
 ### Read rows — 2026-12-03, vnext Phase 5A `af795690` (DB `vNext_dbcost13`)
 
@@ -164,11 +202,12 @@ OpenObserve for each request type.
 
 The handoff gives the pre-5A numbers but this branch did not run on master: GET 304 was 2 (+ full body
 build), the data function 304 was 1 (joined the `IsLatest` row), and `?version=` older was 3 with all N bodies.
-The ceilings (`total`) are the measured values above, except `get-instance-200-extended`.
+These 5A values were the ceilings until Phase 5B (§ Phase 5B run), except `get-instance-200-extended` (3, from
+the handoff).
 
 `get-instance-200-extended` covers vnext `974ecc0b`: a GET that any extension applies to is always 200 and takes
 the full path, even when its body has not changed. Its ceiling (3) is the handoff's number for a flow-defined
-extension, not a measurement. Replace it with the measured value on the first run. It needs MockLab: the row seeds
+extension, not a measurement; Phase 5B measured 2 and the ceiling is 2 now. It needs MockLab: the row seeds
 the `instance-get-etag` collection, which answers the same stamp per instance, so the extension output really is
 unchanged. The row asserts 200.
 - On `af795690` the row answers 304 from the projection alone (1 command), and the status assertion fails.
@@ -181,19 +220,22 @@ Phase 1, Phase 2 and Phase 4 numbers come from the coordinator's runs on those r
 branch, § Phase 2 run; Phase 4 `46b2e3fe`, 3 rounds); the baseline is the run below. Phase 3 (failure = discard)
 changes only the failure path and is not measured separately.
 
-| row | baseline `b1a03a70` | Phase 1 `5227196c` | Phase 2 `afc1a549` | Phase 4 `46b2e3fe` | InstancesData rows (baseline → Phase 2) | InstanceTasks rows (baseline → Phase 2) |
-|---|--:|--:|--:|--:|--:|--:|
-| start-sync | 8 | 7 | 7 | **7** | 1 → 1 | 0 → 0 |
-| start-async | 18 | 17 | 16 | **16** | 1 → 1 | 0 → 0 |
-| manual-hop | 12 | 11 | 8 | **8** | 2 → 2 | 1 → 1 |
-| auto-chain | 18 | 10 | 9 | **9** | 1 → 1 | 0 → 0 |
-| five-tasks | 24 | 23 | 8 | **8** | 6 → 2 | 5 → 5 |
-| subflow | 42 | 34 | 33 | **33** | 2 → 2 | 0 → 0 |
-| subprocess-sync | 34 | 30 | 27 | **25** | 3 → 3 | 1 → 1 |
-| subprocess-later | 21 | 19 | 16 | **14** | 3 → 3 | 1 → 1 |
-| subprocess-later-callback | 16 | 14 | 13 | **13** | 3 → 3 | 1 → 1 |
-| history-none | 10 | 10 | 10 | **10** | 1 → 1 | 0 → 0 |
-| history-full | 18 | 15 | 10 | **10** | 3 → 2 | 2 → 2 |
+| row | baseline `b1a03a70` | Phase 1 `5227196c` | Phase 2 `afc1a549` | Phase 4 `46b2e3fe` | Phase 5B `3aa98f34` | InstancesData rows (baseline → Phase 2) | InstanceTasks rows (baseline → Phase 2) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| start-sync | 8 | 7 | 7 | 7 | **6** | 1 → 1 | 0 → 0 |
+| start-async | 18 | 17 | 16 | 16 | **11** | 1 → 1 | 0 → 0 |
+| manual-hop | 12 | 11 | 8 | 8 | **5** | 2 → 2 | 1 → 1 |
+| auto-chain | 18 | 10 | 9 | 9 | **7** | 1 → 1 | 0 → 0 |
+| five-tasks | 24 | 23 | 8 | 8 | **5** | 6 → 2 | 5 → 5 |
+| subflow | 42 | 34 | 33 | 33 | **26** | 2 → 2 | 0 → 0 |
+| subprocess-sync | 34 | 30 | 27 | 25 | **13** | 3 → 3 | 1 → 1 |
+| subprocess-later | 21 | 19 | 16 | 14 | **10** | 3 → 3 | 1 → 1 |
+| subprocess-later-callback | 16 | 14 | 13 | 13 | **9** | 3 → 3 | 1 → 1 |
+| history-none | 10 | 10 | 10 | 10 | **9** | 1 → 1 | 0 → 0 |
+| history-full | 18 | 15 | 10 | 10 | **9** | 3 → 2 | 2 → 2 |
+
+Phase 5A (data head on the instance row) left the write rows at the Phase 4 numbers. Phase 5B (§ Phase 5B run)
+is the last column.
 
 Phase 2 (the ceilings' values until Phase 4) brought the largest drops: `five-tasks` 24 → 8 (one data row per hop instead of one per task output, 6 → 2 rows
 including the start's), `auto-chain` 18 → 9, `history-full` 18 → 10 (now equal to `history-none`),
@@ -204,7 +246,7 @@ lives) lowers the two SubProcess rows by 2 each — `subprocess-sync` 27 → 25,
 `FindWithAllCorrelationsAsync` SELECT and the mid-hop `SaveChanges` are gone (its rows join the flush batch). The
 pending record is a Redis SET, not a `Db.*` span. A child completion that arrives before the parent's flush now
 settles on a redelivery, outside the request window (SubProcessHopLab S1). Every other row is unchanged; the
-ceilings hold these values since 2026-12-03. One `subflow` round in the coordinator's Phase 4 run measured 38 instead of 33
+ceilings held these values from 2026-12-03 until Phase 5B. One `subflow` round in the coordinator's Phase 4 run measured 38 instead of 33
 (33 / 33 / 38), not reproduced or explained; the ceiling stays 33.
 
 
