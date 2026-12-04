@@ -6,20 +6,20 @@ using Core.IntegrationTests.Infrastructure;
 namespace Core.IntegrationTests.Tests.SubProcessHopLab;
 
 /// <summary>
-/// subprocess-hop-lab — single-commit hop Phase 4: the SubProcess correlation is written by the hop's flush (no
-/// mid-hop save), and a child's terminal event that arrives before that flush is redelivered while a short-TTL
-/// pending record lives.
+/// subprocess-hop-lab — single-commit hop Phase 4 / 5B: the SubProcess correlation is written by the hop's flush
+/// (no mid-hop save). A same-process child that ends inside its own start has its terminal stored on the parent's
+/// running hop, and the flush writes the correlation already closed (Phase 5B). A terminal event that finds no
+/// correlation (a discarded hop) is redelivered while a short-TTL pending record lives.
 /// <para>
 /// Everything is asserted through the public API: the parent's state function lists the FULL correlation set
 /// (<c>correlations</c>: active and completed, with <c>subFlowInstanceId</c>, <c>subFlowType</c>,
 /// <c>isCompleted</c>, <c>terminalOutcome</c>), the children are found by the <c>parentId</c> attribute they carry,
 /// and incidents / retry use their own endpoints. The pending record (Redis) and the redelivery log lines
-/// (40142 <c>SubItemCorrelationPending</c>, <c>SubFlowCorrelationNotFound</c>) have no API surface; the README says
-/// where to look.
+/// (40142 <c>SubItemCorrelationPending</c>, <c>SubFlowCorrelationNotFound</c>) have no API surface; S1 reads the
+/// running-hop span tag and the 40142 / 40144 lines from OpenObserve, the README says where to look for the rest.
 /// </para>
 /// <para>
-/// Both tests are slow by design (see the README): S1 may wait for an inbox redelivery (≈60 s, then ≈180 s with
-/// the default retry delay), S4 holds the faulted parent through the first redelivery window.
+/// S4 is slow by design (see the README): it holds the faulted parent through the first redelivery window.
 /// </para>
 /// </summary>
 public class SubProcessHopLabTests : WorkflowTestBase
@@ -30,11 +30,10 @@ public class SubProcessHopLabTests : WorkflowTestBase
     private const string DiscardChild = "sp-discard-child";
 
     /// <summary>
-    /// S1 budget for the P correlation to close: the inbox redelivers at ≈60 s and ≈180 s with the default retry
-    /// delay; the pending record lives 120 s on 46b2e3fe (redeliveries at ≈0/60 s) and 210 s from a8833255 on
-    /// (≈0/60/180 s).
+    /// S1: how long the trace and log signals may take to land in OpenObserve (the collector batches). The Inbox
+    /// backup that finds the correlation settled runs milliseconds after the parent's commit.
     /// </summary>
-    private static readonly TimeSpan CorrelationCloseBudget = TimeSpan.FromSeconds(200);
+    private static readonly TimeSpan SignalWait = TimeSpan.FromSeconds(45);
 
     /// <summary>
     /// S4: how long the faulted parent is watched after its child completed — long enough to cover the child's
@@ -46,17 +45,28 @@ public class SubProcessHopLabTests : WorkflowTestBase
     public SubProcessHopLabTests(VNextTestEnvironment environment) : base(environment) { }
 
     /// <summary>
-    /// S1 — the child finishes inside its own start, before the parent's hop commits the P correlation. The parent
-    /// must rest at <c>sp-b</c> with the correlation in place, and the correlation must close as Completed — via the
-    /// redelivery while the pending record lives. Before Phase 4 the child's terminal event found no correlation
-    /// (<c>SubFlowCorrelationNotFound</c>) and the correlation stayed open forever.
+    /// S1 — the child finishes inside its own start, while the parent's hop that started it is still running.
+    /// Since vnext Phase 5B (<c>3aa98f34</c>) the child's terminal is stored on that running hop, and the parent's
+    /// commit writes the P correlation already closed with the child's outcome. So the correlation is closed on the
+    /// first read after <c>PATCH go?sync=true</c> returns: no poll, no Inbox redelivery (≈60 s). OpenObserve must
+    /// show one <c>SubFlow.Completion</c> span tagged <c>vnext.subflow.result = stored_in_running_hop</c> for the
+    /// child, one 40144 line (<c>… closed in the running hop</c>), no 40142 line (<c>… is not committed yet</c>),
+    /// and the Inbox backup of the same terminal finding it settled (<c>correlation_already_settled_prelock</c>).
+    /// <para>
+    /// Phase 4 closed it through the 40142 path: pending record, then redelivery. That usually also closed it within
+    /// the request's second, so the API part alone does not tell the two runtimes apart; the trace and log part does.
+    /// The API part is asserted first; the trace and log part skips the test when OpenObserve is not reachable.
+    /// </para>
     /// </summary>
     [SkippableFact]
-    [Trait("Speed", "slow")]
-    public async Task S1_ChildFinishesBeforeTheParentCommits_ThePCorrelationStillCloses()
+    public async Task S1_ChildFinishesInsideTheParentsHop_ThePCorrelationIsWrittenClosedByTheParentsCommit()
     {
         var parentId = await StartAsync(EarlyParent, new { });
+        var window = DateTimeOffset.UtcNow.AddSeconds(-2);
         await PatchSyncAsync(EarlyParent, parentId, "go");
+
+        // Closed on the first read after the request returned: no waiting for the Inbox backup.
+        var correlation = Assert.Single(await CorrelationsAsync(EarlyParent, parentId));
 
         var (state, status) = await GetInstanceStateAsync(EarlyParent, parentId);
         Assert.True(state == "sp-b" && status == "A",
@@ -73,33 +83,73 @@ public class SubProcessHopLabTests : WorkflowTestBase
         Assert.True(childState == "c-done" && childStatus == "C",
             $"child {EarlyChild}/{childId} is {childState}/{childStatus}, expected c-done/C");
 
-        // The hop's flush wrote the P correlation: it is there (open or already closed) right after the hop.
-        var first = Assert.Single(await CorrelationsAsync(EarlyParent, parentId));
-        Assert.Equal(childId, first.GetProperty("subFlowInstanceId").GetString());
-        Assert.Equal("P", first.GetProperty("subFlowType").GetString());
-
-        // Poll until it closes as Completed.
-        var clock = Stopwatch.StartNew();
-        JsonElement last = first;
-        while (true)
-        {
-            last = Assert.Single(await CorrelationsAsync(EarlyParent, parentId));
-            if (last.GetProperty("isCompleted").GetBoolean()) break;
-            if (clock.Elapsed > CorrelationCloseBudget)
-                Assert.Fail($"OPEN CORRELATION: parent {EarlyParent}/{parentId}, child {EarlyChild}/{childId} " +
-                            $"(Completed) — the P correlation is still open after {clock.Elapsed.TotalSeconds:0}s: " +
-                            last.GetRawText());
-            await Task.Delay(1000);
-        }
-
-        Assert.True(last.TryGetProperty("terminalOutcome", out var outcome) &&
+        Assert.Equal(childId, correlation.GetProperty("subFlowInstanceId").GetString());
+        Assert.Equal("P", correlation.GetProperty("subFlowType").GetString());
+        Assert.True(correlation.GetProperty("isCompleted").GetBoolean(),
+            $"OPEN CORRELATION AFTER THE HOP: parent {EarlyParent}/{parentId}, child {EarlyChild}/{childId} (Completed) — " +
+            $"the parent's commit did not write the P correlation closed: {correlation.GetRawText()}");
+        Assert.True(correlation.TryGetProperty("terminalOutcome", out var outcome) &&
                     string.Equals(outcome.GetString(), "completed", StringComparison.OrdinalIgnoreCase),
-            $"parent {EarlyParent}/{parentId}: correlation closed without terminalOutcome completed: {last.GetRawText()}");
+            $"parent {EarlyParent}/{parentId}: correlation closed without terminalOutcome completed: {correlation.GetRawText()}");
 
         // Closing the correlation does not move the parent: sp-b has only a manual exit.
         (state, status) = await GetInstanceStateAsync(EarlyParent, parentId);
         Assert.True(state == "sp-b" && status == "A", $"{EarlyParent}/{parentId} moved to {state}/{status}");
+
+        await AssertStoredInTheRunningHopAsync(parentId, childId, window);
     }
+
+    /// <summary>
+    /// S1's trace and log signals. Waits (bounded) until the running-hop span, the 40144 line and the Inbox
+    /// backup's settled span have all landed, then checks the counts once more.
+    /// </summary>
+    private static async Task AssertStoredInTheRunningHopAsync(string parentId, string childId, DateTimeOffset start)
+    {
+        using var probe = new OpenObserveProbe();
+        var child = OpenObserveProbe.Quote(childId);
+        var completionSql =
+            $"SELECT vnext_subflow_result AS r, count(*) AS c FROM \"{probe.Stream}\" " +
+            $"WHERE vnext_subflow_instance_id = {child} AND operation_name LIKE 'SubFlow.Completion%' GROUP BY vnext_subflow_result";
+        string LogSql(string text) =>
+            $"SELECT count(*) AS c FROM \"{probe.Stream}\" WHERE subinstanceid = {child} AND str_match(body, '{text}')";
+
+        var clock = Stopwatch.StartNew();
+        Dictionary<string, long> results;
+        long closedInHop, notCommitted;
+        while (true)
+        {
+            var end = DateTimeOffset.UtcNow.AddSeconds(5);
+            results = (await probe.QueryAsync("traces", completionSql, start, end))
+                .ToDictionary(h => h.TryGetProperty("r", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString()! : "",
+                              h => h.GetProperty("c").GetInt64());
+            closedInHop = Count(await probe.QueryAsync("logs", LogSql("closed in the running hop"), start, end));
+            notCommitted = Count(await probe.QueryAsync("logs", LogSql("is not committed yet"), start, end));
+
+            if (results.ContainsKey("stored_in_running_hop") && results.ContainsKey("correlation_already_settled_prelock") &&
+                closedInHop > 0)
+                break;
+            if (clock.Elapsed > SignalWait)
+            {
+                if (results.Count == 0 && closedInHop == 0 && notCommitted == 0)
+                    throw new SkipException(
+                        $"OpenObserve has no span or log for child {childId} after {SignalWait.TotalSeconds:0}s — the runtime " +
+                        "is not exporting to it; the API part of S1 passed, the trace/log part was not checked");
+                break;
+            }
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+
+        var seen = $"parent {EarlyParent}/{parentId}, child {EarlyChild}/{childId}: SubFlow.Completion results " +
+                   $"[{string.Join(", ", results.Select(kv => $"{kv.Key}={kv.Value}"))}], 40144 lines {closedInHop}, 40142 lines {notCommitted}";
+        Assert.True(notCommitted == 0, $"THE CHILD'S TERMINAL TOOK THE 40142 PATH (not committed yet, redelivered): {seen}");
+        Assert.True(results.GetValueOrDefault("stored_in_running_hop") == 1,
+            $"expected exactly one SubFlow.Completion with vnext.subflow.result = stored_in_running_hop: {seen}");
+        Assert.True(closedInHop == 1, $"expected exactly one 40144 line (SubProcess correlation … closed in the running hop): {seen}");
+        Assert.True(results.ContainsKey("correlation_already_settled_prelock"),
+            $"the Inbox backup of the terminal did not find the correlation settled (correlation_already_settled_prelock): {seen}");
+    }
+
+    private static long Count(List<JsonElement> hits) => hits.Count > 0 ? hits[0].GetProperty("c").GetInt64() : 0;
 
     /// <summary>
     /// S4 — a discarded hop leaves no SubProcess correlation. <c>go</c> runs the SubProcess task (order 1, the child
