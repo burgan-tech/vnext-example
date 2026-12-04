@@ -60,6 +60,9 @@
   "get-instance-304-rowsec": {
     "total": 2
   },
+  "get-instance-304-extended": {
+    "total": 3
+  },
   "get-instance-200": {
     "total": 2
   },

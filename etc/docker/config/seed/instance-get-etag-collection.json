@@ -1,7 +1,7 @@
 {
   "collection": {
     "name": "instance-get-etag",
-    "description": "instance-get-etag-lab: GetInstance extension source (fresh guid per call)",
+    "description": "instance-get-etag-lab: GetInstance extension source (stable stamp per instance; tests move it with a per-instance rule)",
     "color": "#0ea5e9"
   },
   "folders": [],
@@ -12,9 +12,9 @@
       "queryString": null,
       "requestBody": "",
       "statusCode": 200,
-      "responseBody": "{\"data\":{\"stamp\":\"{{ guid }}\"}}",
+      "responseBody": "{\"data\":{\"stamp\":\"seed-{{request.query.instance}}\"}}",
       "contentType": "application/json",
-      "description": "A new guid on every call: the extension's output changes with no instance write",
+      "description": "Stable per instance (?instance={id}) until a test adds a query.instance rule through the admin API: the extension's output then changes with no instance write",
       "delayMs": null,
       "isActive": true,
       "isSequential": false,

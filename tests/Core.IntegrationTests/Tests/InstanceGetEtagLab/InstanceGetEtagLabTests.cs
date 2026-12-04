@@ -14,8 +14,9 @@ namespace Core.IntegrationTests.Tests.InstanceGetEtagLab;
 /// <item>(b) a caller the row rule excludes gets 404 — never 304 — while holding a valid ETag.</item>
 /// <item>(c) <c>?version=</c> on the GET and the data function: full, partial (major.minor) and older versions.</item>
 /// <item>(d) an updateData whose merge changes nothing writes no data row and leaves the ETag where it was.</item>
-/// <item>(e) the extension staleness as accepted today (pending a decision): the GET's extension output is not part
-/// of the ETag, so a changed extension answer with no instance write still gets 304.</item>
+/// <item>(e) a GET an extension applies to takes the full path with a body-hash ETag: when only the extension's answer
+/// changes (no instance write) the held ETag gets 200 with the fresh answer and a new ETag; while the answer stays,
+/// the new ETag gets 304.</item>
 /// </list>
 /// </summary>
 public class InstanceGetEtagLabTests : WorkflowTestBase
@@ -138,33 +139,43 @@ public class InstanceGetEtagLabTests : WorkflowTestBase
     // ── (e) ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// PINS AN ACCEPTED, PENDING-DECISION BEHAVIOUR — not a guarantee. The instance GET's 304 is decided from the
-    /// instance row alone; a GetInstance extension's output is not in the ETag. So when only the extension's answer
-    /// changes (MockLab answers a new guid per call; nothing writes the instance), two 200s carry the same ETag with
-    /// different <c>extensions</c>, and a client holding that ETag gets 304 and keeps the old extension output. If the
-    /// user rejects this staleness, the runtime will change and this test is expected to flip.
+    /// A GET that an extension applies to is never answered from the instance row: it takes the full path and its ETag
+    /// is a hash of the body, extension output included. MockLab answers <c>ige-extended</c>'s extension a stable stamp
+    /// per instance; the test moves it with a MockLab rule, so nothing writes the instance. The held ETag then gets 200
+    /// with the fresh stamp and a new ETag, and that new ETag gets 304 while the stamp stays put.
     /// </summary>
     [SkippableFact]
-    public async Task E_KnownStalenessPendingDecision_ExtensionAnswerChangesWithNoInstanceWrite_ConditionalGetStillAnswers304()
+    public async Task E_ExtensionAnswerChangesWithNoInstanceWrite_ConditionalGetIs200WithTheFreshAnswerAndANewETag_Then304()
     {
-        await new MockLab().EnsureSeededAsync();
+        await IgeStampMock.EnsureSeededAsync();
         var id = await StartAsync(Extended, new { });
         var url = $"api/v1/{TestDomain.Name}/workflows/{Extended}/instances/{id}";
+        try
+        {
+            await IgeStampMock.SetStampAsync(id, "e-1");
+            var (s1, b1, g1) = await SendAsync(HttpMethod.Get, url, null, null);
+            Assert.True(s1 == HttpStatusCode.OK && g1 is not null, $"GET {Extended}/{id} answered {(int)s1}, ETag {g1}: {b1}");
+            Assert.Equal("e-1", Stamp(b1));
+            var rows = (await HistoryAsync(Extended, id)).Count;
 
-        var (s1, b1, e1) = await SendAsync(HttpMethod.Get, url, null, null);
-        var (s2, b2, e2) = await SendAsync(HttpMethod.Get, url, null, null);
-        Assert.True(s1 == HttpStatusCode.OK && s2 == HttpStatusCode.OK, $"GETs answered {(int)s1}/{(int)s2}: {b1} / {b2}");
-        var stamp1 = Stamp(b1);
-        var stamp2 = Stamp(b2);
-        Assert.True(stamp1 is not null && stamp2 is not null && stamp1 != stamp2,
-            $"the extension's answer did not change between two GETs ({stamp1} / {stamp2}) — the MockLab route is not " +
-            "answering a fresh value, so this run cannot show the staleness");
-        Assert.True(e1 is not null && e1 == e2, $"the ETag moved with the extension output alone ({e1} → {e2})");
+            await IgeStampMock.SetStampAsync(id, "e-2");
+            var (s2, b2, g2) = await SendAsync(HttpMethod.Get, url, null, With(null, g1!));
+            Assert.True(s2 == HttpStatusCode.OK,
+                $"conditional GET of {Extended}/{id} with {g1} answered {(int)s2} although the extension's answer changed " +
+                $"(e-1 → e-2) — the extension output is not in the ETag: {b2}");
+            Assert.Equal("e-2", Stamp(b2));
+            Assert.True(g2 is not null && g2 != g1, $"the ETag did not move with the extension's answer ({g1} → {g2})");
 
-        var (status, body, _) = await SendAsync(HttpMethod.Get, url, null, With(null, e1!));
-        Assert.True(status == HttpStatusCode.NotModified,
-            $"conditional GET of {Extended}/{id} answered {(int)status} although only the extension output changed — " +
-            $"the accepted staleness no longer holds (decision taken?): {body}");
+            var (s3, b3, _) = await SendAsync(HttpMethod.Get, url, null, With(null, g2!));
+            Assert.True(s3 == HttpStatusCode.NotModified,
+                $"conditional GET of {Extended}/{id} with {g2} answered {(int)s3} although the extension's answer stayed e-2: {b3}");
+
+            Assert.Equal(rows, (await HistoryAsync(Extended, id)).Count); // nothing wrote the instance's data
+        }
+        finally
+        {
+            await IgeStampMock.ClearAsync(id);
+        }
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -273,55 +284,5 @@ public class InstanceGetEtagLabTests : WorkflowTestBase
         var etag = response.Headers.ETag?.ToString()
                    ?? (response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() : null);
         return (response.StatusCode, await response.Content.ReadAsStringAsync(), etag);
-    }
-
-    /// <summary>Imports <c>instance-get-etag-collection.json</c> into a running MockLab when its route is missing.</summary>
-    private sealed class MockLab
-    {
-        private const string Route = "api/instance-get-etag/stamp";
-        private static readonly SemaphoreSlim Gate = new(1, 1);
-        private static bool _seeded;
-
-        public async Task EnsureSeededAsync()
-        {
-            var baseUrl = System.Environment.GetEnvironmentVariable("MOCKLAB_BASE_URL")?.Trim().TrimEnd('/') is { Length: > 0 } url
-                ? url
-                : "http://localhost:3001";
-            using var http = new HttpClient { BaseAddress = new Uri(baseUrl + "/"), Timeout = TimeSpan.FromSeconds(10) };
-
-            await Gate.WaitAsync();
-            try
-            {
-                if (_seeded) return;
-                JsonElement mocks;
-                try
-                {
-                    mocks = await http.GetFromJsonAsync<JsonElement>("_admin/mocks");
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-                {
-                    throw new SkipException($"MockLab is not reachable at {baseUrl} — start it with `docker compose up -d`");
-                }
-
-                if (!mocks.EnumerateArray().Any(m => m.GetProperty("route").GetString() == Route))
-                {
-                    var directory = new DirectoryInfo(AppContext.BaseDirectory);
-                    while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "vnext.config.json")))
-                        directory = directory.Parent;
-                    var seed = Path.Combine(directory?.FullName ?? throw new InvalidOperationException("vnext.config.json not found"),
-                        "etc", "docker", "config", "seed", "instance-get-etag-collection.json");
-                    using var response = await http.PostAsync("_admin/collections/import",
-                        new StringContent(await File.ReadAllTextAsync(seed), System.Text.Encoding.UTF8, "application/json"));
-                    Assert.True(response.IsSuccessStatusCode,
-                        $"MockLab refused the instance-get-etag collection import {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-                }
-
-                _seeded = true;
-            }
-            finally
-            {
-                Gate.Release();
-            }
-        }
     }
 }

@@ -28,6 +28,7 @@ public class DbCostLabTests : WorkflowTestBase
     private const string SubProcessParent = "dbcost-subprocess-parent";
     private const string SubProcessLater = "dbcost-subprocess-later";
     private const string Secured = "ige-secured";
+    private const string Extended = "ige-extended";
 
     /// <summary>The row-security caller of the <c>get-instance-304-rowsec</c> row (rule: role + owner header).</summary>
     private static readonly Dictionary<string, string> SecuredReader = new()
@@ -68,6 +69,7 @@ public class DbCostLabTests : WorkflowTestBase
         // Reads (Phase 5A): one request on a settled instance, nothing written.
         ["get-instance-304"] = new(ManualHop, "GET instance, matching If-None-Match → 304", Hops: 0, Tasks: 0),
         ["get-instance-304-rowsec"] = new(Secured, "GET instance, matching If-None-Match → 304 (rowSecurity)", Hops: 0, Tasks: 0),
+        ["get-instance-304-extended"] = new(Extended, "GET instance, matching body-hash If-None-Match → 304 (flow-defined GetInstance extension, unchanged output)", Hops: 0, Tasks: 0),
         ["get-instance-200"] = new(ManualHop, "GET instance, no If-None-Match → 200", Hops: 0, Tasks: 0),
         ["data-function-304"] = new(ManualHop, "GET functions/data, matching If-None-Match → 304", Hops: 0, Tasks: 0),
         ["state-function-304"] = new(ManualHop, "GET functions/state, matching If-None-Match → 304", Hops: 0, Tasks: 0),
@@ -233,6 +235,9 @@ public class DbCostLabTests : WorkflowTestBase
                 return await MeasureReadAsync(ManualHop, "", conditional: true, HttpStatusCode.NotModified);
             case "get-instance-304-rowsec":
                 return await MeasureReadAsync(Secured, "", conditional: true, HttpStatusCode.NotModified, SecuredReader);
+            case "get-instance-304-extended":
+                await InstanceGetEtagLab.IgeStampMock.EnsureSeededAsync(); // stable stamp per instance: the output does not change
+                return await MeasureReadAsync(Extended, "", conditional: true, HttpStatusCode.NotModified);
             case "get-instance-200":
                 return await MeasureReadAsync(ManualHop, "", conditional: false, HttpStatusCode.OK);
             case "data-function-304":

@@ -9,8 +9,9 @@ data head on the instance row, the instance GET's 304 from that row, `?version=`
                 updateData `touch` -> $self. Data versions: start 1.0.0, patch-step 1.0.1, minor-step 1.1.0.
   ige-secured:  start -> s-a (rests). rowSecurity: role `ige-reader` sees the instances whose `owner` equals the
                 caller's `x-ige-owner` header.
-  ige-extended: start -> x-a (rests). GetInstance extension `ige-stamp-extension` (DefinedFlows, MockLab
-                `GET api/instance-get-etag/stamp`, a new guid per call).
+  ige-extended: start -> x-a (rests). GetInstance extension `ige-stamp-extension` 1.0.1 (DefinedFlows, MockLab
+                `GET api/instance-get-etag/stamp?instance={id}`: a stable stamp per instance until a test moves it).
+                1.0.1: the extension sends the instance id (1.0.0 called a route that answered a new guid per call).
 
 Publish is version-immutable, so a changed flow needs a patch bump.
 """
@@ -38,7 +39,7 @@ def state(key, state_type, transitions=None, sub_type=0):
             "transitions": transitions or []}
 
 
-def workflow(key, first, states, tags, **extra):
+def workflow(key, first, states, tags, version=VERSION, **extra):
     attributes = {
         "type": "F", "timeout": None, "labels": label(key), "functions": [], "features": [], "extensions": [],
         "startTransition": {"key": "start", "target": first, "triggerType": 0, "versionStrategy": "Minor",
@@ -46,7 +47,7 @@ def workflow(key, first, states, tags, **extra):
         "states": states,
     }
     attributes.update(extra)
-    return {"key": key, "flow": "sys-flows", "flowVersion": "1.0.0", "domain": DOMAIN, "version": VERSION,
+    return {"key": key, "flow": "sys-flows", "flowVersion": "1.0.0", "domain": DOMAIN, "version": version,
             "tags": ["integration-test", "instance-get-etag-lab"] + tags, "attributes": attributes}
 
 
@@ -64,8 +65,8 @@ flows = [
         "rules": [{"roles": ["ige-reader"],
                    "filter": {"attributes": {"owner": {"eq": "$.context.Headers.x-ige-owner"}}}}],
     }),
-    workflow("ige-extended", "x-a", [state("x-a", 1)], ["etag", "extension", "mocklab"], extensions=[
-        {"key": "ige-stamp-extension", "domain": DOMAIN, "flow": "sys-extensions", "version": "1.0.0"},
+    workflow("ige-extended", "x-a", [state("x-a", 1)], ["etag", "extension", "mocklab"], version="1.0.1", extensions=[
+        {"key": "ige-stamp-extension", "domain": DOMAIN, "flow": "sys-extensions", "version": "1.0.1"},
     ]),
 ]
 

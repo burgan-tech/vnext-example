@@ -6,8 +6,9 @@ using BBT.Workflow.Definitions;
 using BBT.Workflow.Scripting;
 
 /// <summary>
-/// instance-get-etag-lab: GetInstance extension of ige-extended. Calls a MockLab route that answers a fresh guid
-/// on every call, so the extension's output changes on every GET while the instance itself is never written.
+/// instance-get-etag-lab: GetInstance extension of ige-extended. Calls the MockLab route with the instance id in the
+/// query (`?instance={id}`). MockLab answers a stable stamp per instance until a test moves it (a per-instance rule
+/// set through the MockLab admin API), so the extension's output can change while the instance is never written.
 /// </summary>
 public class IgeStampMapping : ScriptBase, IMapping
 {
@@ -15,7 +16,9 @@ public class IgeStampMapping : ScriptBase, IMapping
     {
         var httpTask = task as HttpTask;
         if (httpTask == null) throw new InvalidOperationException("Task must be an HttpTask");
-        httpTask.SetUrl(httpTask.Url.Replace("API_BASEURL", GetConfigValue("Example:ApiBaseUrl", "http://localhost:3001")));
+        var url = httpTask.Url.Replace("API_BASEURL", GetConfigValue("Example:ApiBaseUrl", "http://localhost:3001"));
+        var instance = context.Instance?.Id.ToString() ?? "";
+        httpTask.SetUrl(url + (url.Contains("?") ? "&" : "?") + "instance=" + Uri.EscapeDataString(instance));
         return Task.FromResult(new ScriptResponse());
     }
 
