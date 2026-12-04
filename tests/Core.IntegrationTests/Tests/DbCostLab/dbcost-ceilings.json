@@ -1,56 +1,56 @@
 {
   "start-sync": {
-    "total": 7,
+    "total": 6,
     "dataRows": 1,
     "taskRows": 0
   },
   "start-async": {
-    "total": 16,
+    "total": 11,
     "dataRows": 1,
     "taskRows": 0
   },
   "manual-hop": {
-    "total": 8,
+    "total": 5,
     "dataRows": 2,
     "taskRows": 1
   },
   "auto-chain": {
-    "total": 9,
+    "total": 7,
     "dataRows": 1,
     "taskRows": 0
   },
   "five-tasks": {
-    "total": 8,
+    "total": 5,
     "dataRows": 2,
     "taskRows": 5
   },
   "subflow": {
-    "total": 33,
+    "total": 26,
     "dataRows": 2,
     "taskRows": 0
   },
   "subprocess-sync": {
-    "total": 25,
-    "dataRows": 3,
-    "taskRows": 1
-  },
-  "subprocess-later": {
-    "total": 14,
-    "dataRows": 3,
-    "taskRows": 1
-  },
-  "subprocess-later-callback": {
     "total": 13,
     "dataRows": 3,
     "taskRows": 1
   },
-  "history-none": {
+  "subprocess-later": {
     "total": 10,
+    "dataRows": 3,
+    "taskRows": 1
+  },
+  "subprocess-later-callback": {
+    "total": 9,
+    "dataRows": 3,
+    "taskRows": 1
+  },
+  "history-none": {
+    "total": 9,
     "dataRows": 1,
     "taskRows": 0
   },
   "history-full": {
-    "total": 10,
+    "total": 9,
     "dataRows": 2,
     "taskRows": 2
   },
@@ -61,10 +61,10 @@
     "total": 2
   },
   "get-instance-200-extended": {
-    "total": 3
+    "total": 2
   },
   "get-instance-200": {
-    "total": 2
+    "total": 1
   },
   "data-function-304": {
     "total": 1
@@ -73,9 +73,9 @@
     "total": 1
   },
   "get-instance-version": {
-    "total": 4
+    "total": 3
   },
   "data-function-version": {
-    "total": 4
+    "total": 3
   }
 }
