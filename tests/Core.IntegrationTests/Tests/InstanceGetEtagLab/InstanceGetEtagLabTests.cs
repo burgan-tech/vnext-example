@@ -14,9 +14,9 @@ namespace Core.IntegrationTests.Tests.InstanceGetEtagLab;
 /// <item>(b) a caller the row rule excludes gets 404 — never 304 — while holding a valid ETag.</item>
 /// <item>(c) <c>?version=</c> on the GET and the data function: full, partial (major.minor) and older versions.</item>
 /// <item>(d) an updateData whose merge changes nothing writes no data row and leaves the ETag where it was.</item>
-/// <item>(e) a GET an extension applies to takes the full path with a body-hash ETag: when only the extension's answer
-/// changes (no instance write) the held ETag gets 200 with the fresh answer and a new ETag; while the answer stays,
-/// the new ETag gets 304.</item>
+/// <item>(e) a GET an extension applies to is always 200, never 304: when only the extension's answer changes (no
+/// instance write) the held ETag gets 200 with the fresh answer and a new ETag; while the answer stays, the new ETag
+/// still gets 200 with the data and the extension output.</item>
 /// </list>
 /// </summary>
 public class InstanceGetEtagLabTests : WorkflowTestBase
@@ -139,13 +139,14 @@ public class InstanceGetEtagLabTests : WorkflowTestBase
     // ── (e) ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A GET that an extension applies to is never answered from the instance row: it takes the full path and its ETag
-    /// is a hash of the body, extension output included. MockLab answers <c>ige-extended</c>'s extension a stable stamp
-    /// per instance; the test moves it with a MockLab rule, so nothing writes the instance. The held ETag then gets 200
-    /// with the fresh stamp and a new ETag, and that new ETag gets 304 while the stamp stays put.
+    /// A GET that an extension applies to is never a 304, whatever <c>If-None-Match</c> says: it takes the full path
+    /// and runs the extension every time (vnext <c>974ecc0b</c>). MockLab answers <c>ige-extended</c>'s extension a
+    /// stable stamp per instance; the test moves it with a MockLab rule, so nothing writes the instance. The held ETag
+    /// gets 200 with the fresh stamp and a new ETag. The new ETag, while the stamp stays put, still gets 200 with the
+    /// data and the extension output.
     /// </summary>
     [SkippableFact]
-    public async Task E_ExtensionAnswerChangesWithNoInstanceWrite_ConditionalGetIs200WithTheFreshAnswerAndANewETag_Then304()
+    public async Task E_ExtensionRead_IsAlways200_FreshAnswerAndNewETagWhenTheAnswerMoves_StillFull200WhenItDoesNot()
     {
         await IgeStampMock.EnsureSeededAsync();
         var id = await StartAsync(Extended, new { });
@@ -167,8 +168,14 @@ public class InstanceGetEtagLabTests : WorkflowTestBase
             Assert.True(g2 is not null && g2 != g1, $"the ETag did not move with the extension's answer ({g1} → {g2})");
 
             var (s3, b3, _) = await SendAsync(HttpMethod.Get, url, null, With(null, g2!));
-            Assert.True(s3 == HttpStatusCode.NotModified,
-                $"conditional GET of {Extended}/{id} with {g2} answered {(int)s3} although the extension's answer stayed e-2: {b3}");
+            Assert.True(s3 == HttpStatusCode.OK,
+                $"conditional GET of {Extended}/{id} with the current ETag {g2} answered {(int)s3} — a read an extension " +
+                $"applies to must never be a 304: {b3}");
+            Assert.Equal("e-2", Stamp(b3));
+            using (var document = JsonDocument.Parse(b3))
+                Assert.True(document.RootElement.TryGetProperty("attributes", out var attributes) &&
+                            attributes.ValueKind == JsonValueKind.Object,
+                    $"the 200 with the current ETag carried no instance data (attributes): {b3}");
 
             Assert.Equal(rows, (await HistoryAsync(Extended, id)).Count); // nothing wrote the instance's data
         }

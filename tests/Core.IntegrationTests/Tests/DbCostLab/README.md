@@ -36,7 +36,7 @@ asserts its status (304 or 200), so a row cannot quietly measure the wrong path.
 |---|---|---|
 | `get-instance-304` | `dbcost-manual-hop` | `GET …/instances/{id}` with a matching `If-None-Match` → 304 |
 | `get-instance-304-rowsec` | `ige-secured` (instance-get-etag-lab, `rowSecurity`) | same, as the owner (role `ige-reader`, `x-ige-owner`) → 304 |
-| `get-instance-304-extended` | `ige-extended` 1.0.1 (instance-get-etag-lab, flow-defined GetInstance extension; MockLab) | same, with the body-hash ETag while the extension's answer does not change → 304 |
+| `get-instance-200-extended` | `ige-extended` 1.0.1 (instance-get-etag-lab, flow-defined GetInstance extension; MockLab) | `GET …/instances/{id}` with a matching `If-None-Match`, extension answer unchanged → **200** (a read an extension applies to is never 304) |
 | `get-instance-200` | `dbcost-manual-hop` | `GET …/instances/{id}` without `If-None-Match` → 200 |
 | `data-function-304` | `dbcost-manual-hop` | `GET …/functions/data` with a matching `If-None-Match` → 304 |
 | `state-function-304` | `dbcost-manual-hop` | `GET …/functions/state` with a matching `If-None-Match` → 304 |
@@ -160,17 +160,20 @@ OpenObserve for each request type.
 | state-function-304 | 1 | **1** | 1 / 1 / 1 | unchanged | `Instances` + correlation `EXISTS` / counts |
 | get-instance-version | 4 | **4** | 4 / 4 / 4 | 4 | instance + latest row, correlations, `SELECT DISTINCT "Version"` candidates, the one row (`WHERE "Version" = @resolved … LIMIT 1`) |
 | data-function-version | 4 | **4** | 4 / 4 / 4 | 4 | same four |
-| get-instance-304-extended | — | **not run** | — | flow-defined extension: 3 (projection, then the full path); core `Global`: 2 | ceiling `total` 3 from the handoff, not measured (added for vnext `829c93dc`) |
+| get-instance-200-extended | — | **not run** | — | `200`; flow-defined extension: 3 (projection, then the full path); core `Global`: 2 | ceiling `total` 3 from the handoff, not measured (vnext `974ecc0b`) |
 
 The handoff gives the pre-5A numbers but this branch did not run on master: GET 304 was 2 (+ full body
 build), the data function 304 was 1 (joined the `IsLatest` row), and `?version=` older was 3 with all N bodies.
-The ceilings (`total`) are the measured values above, except `get-instance-304-extended`.
+The ceilings (`total`) are the measured values above, except `get-instance-200-extended`.
 
-`get-instance-304-extended` was added for vnext `829c93dc`: a GET that any extension applies to takes the full path
-and its ETag is a hash of the body. Its ceiling (3) is the handoff's number for a flow-defined extension, not a
-measurement. Replace it with the measured value on the first run. It needs MockLab: the row seeds the
-`instance-get-etag` collection, and the stamp it answers stays the same per instance, so the conditional GET
-should get 304. On `af795690` the row answers 304 from the projection alone (1 command).
+`get-instance-200-extended` covers vnext `974ecc0b`: a GET that any extension applies to is always 200 and takes
+the full path, even when its body has not changed. Its ceiling (3) is the handoff's number for a flow-defined
+extension, not a measurement. Replace it with the measured value on the first run. It needs MockLab: the row seeds
+the `instance-get-etag` collection, which answers the same stamp per instance, so the extension output really is
+unchanged. The row asserts 200.
+- On `af795690` the row answers 304 from the projection alone (1 command), and the status assertion fails.
+- On `829c93dc` it answers 304 on the body hash, and also fails.
+- Before `974ecc0b` this row was named `get-instance-304-extended`.
 
 ### Phase comparison — total `Db.*` spans per request
 

@@ -9,7 +9,7 @@ namespace Core.IntegrationTests.Tests.InstanceGetEtagLab;
 /// answers a stable stamp per instance (<c>seed-{id}</c>); <see cref="SetStampAsync"/> moves one instance's answer
 /// with a <c>query.instance</c> rule written through the MockLab admin API, so an extension's output can change while
 /// the instance itself is never written. Shared by <c>InstanceGetEtagLabTests</c> (E) and DbCostLab
-/// (<c>get-instance-304-extended</c>).
+/// (<c>get-instance-200-extended</c>).
 /// </summary>
 internal static class IgeStampMock
 {
