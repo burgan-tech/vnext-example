@@ -1,0 +1,26 @@
+{
+  "collection": {
+    "name": "instance-get-etag",
+    "description": "instance-get-etag-lab: GetInstance extension source (stable stamp per instance; tests move it with a per-instance rule)",
+    "color": "#0ea5e9"
+  },
+  "folders": [],
+  "mocks": [
+    {
+      "httpMethod": "GET",
+      "route": "api/instance-get-etag/stamp",
+      "queryString": null,
+      "requestBody": "",
+      "statusCode": 200,
+      "responseBody": "{\"data\":{\"stamp\":\"seed-{{request.query.instance}}\"}}",
+      "contentType": "application/json",
+      "description": "Stable per instance (?instance={id}) until a test adds a query.instance rule through the admin API: the extension's output then changes with no instance write",
+      "delayMs": null,
+      "isActive": true,
+      "isSequential": false,
+      "folderIndex": null,
+      "rules": [],
+      "sequenceItems": []
+    }
+  ]
+}

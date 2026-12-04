@@ -53,5 +53,29 @@
     "total": 10,
     "dataRows": 2,
     "taskRows": 2
+  },
+  "get-instance-304": {
+    "total": 1
+  },
+  "get-instance-304-rowsec": {
+    "total": 2
+  },
+  "get-instance-200-extended": {
+    "total": 3
+  },
+  "get-instance-200": {
+    "total": 2
+  },
+  "data-function-304": {
+    "total": 1
+  },
+  "state-function-304": {
+    "total": 1
+  },
+  "get-instance-version": {
+    "total": 4
+  },
+  "data-function-version": {
+    "total": 4
   }
 }

@@ -14,8 +14,8 @@ Dogruladigi gelistirmeler (vnext feature/busy-as-mutex-locking, InstanceData v2)
   3. DataHash dedup (updateData)-> {"noop":true} probe'u 202 kabul edilir ama veri
      degismedigi icin satir eklemez.
   4. PARALEL task'lar           -> 4 branch ayni order'da, her biri kendi DbContext'i ile
-     mocklab'a HTTP atip kendi key'ini yazar; FOR UPDATE lock serilestirir: VersionNo
-     ardisik/teksiz, IsLatest tek, 4 key'in HICHBIRI kaybolmaz (+4 satir).
+     mocklab'a HTTP atip kendi key'ini yazar; FOR UPDATE lock serilestirir: Sequence
+     instance basina ardisik/teksiz, IsLatest tek, 4 key'in HICHBIRI kaybolmaz (+4 satir).
   5. LOCK cakismasi             -> run-parallel kosarken eszamanli updateData firtinasi
      baslar: task-yazicilar ile updateData-yazicilar ayni satir kilidinde carpisir;
      labUpdateCount == kabul edilen 202 sayisi (kayip/cift artis yok).
@@ -292,32 +292,31 @@ def db_asserts(results):
             failures.append(f"it{it:02d}: satir sayisi {cnt} != beklenen {expected_rows} "
                             f"(kayip yazim ya da dedup kacagi!)")
 
-        # b) VersionNo line-scoped: HER Version grubu icinde ardisik/teksiz 1..k
-        rows = psql(f'SELECT "Version", COUNT(*), MAX("VersionNo"), MIN("VersionNo"), '
-                    f'COUNT(DISTINCT "VersionNo") '
-                    f'FROM "{SCHEMA}"."InstancesData" WHERE "InstanceId" = \'{pid}\' '
-                    f'GROUP BY "Version"')
-        for line in rows:
-            ver, lcnt, lmx, lmn, ldst = line.split("|")
-            if not (int(lcnt) == int(lmx) == int(ldst)) or int(lmn) != 1:
-                failures.append(f"it{it:02d}: VersionNo line tutarsiz — {ver}: "
-                                f"count={lcnt} min={lmn} max={lmx} distinct={ldst}")
+        # b) Sequence instance basina ardisik/teksiz 1..COUNT(*) (vnext Faz 5A; eskiden Version
+        #    grubu icinde VersionNo 1..k idi)
+        rows = psql(f'SELECT COUNT(*), MAX("Sequence"), MIN("Sequence"), COUNT(DISTINCT "Sequence") '
+                    f'FROM "{SCHEMA}"."InstancesData" WHERE "InstanceId" = \'{pid}\'')
+        scnt, smx, smn, sdst = (int(x) for x in rows[0].split("|"))
+        if not (scnt == smx == sdst) or smn != 1:
+            failures.append(f"it{it:02d}: Sequence tutarsiz — count={scnt} min={smn} "
+                            f"max={smx} distinct={sdst}")
 
         # c) DataHash: her satir farkli icerik (bayt-aynı ardisik versiyon = dedup kacagi)
         if dsth != cnt:
             failures.append(f"it{it:02d}: DataHash tekrarli — {dsth} distinct / {cnt} satir")
 
-        # d) IsLatest tam 1 ve kendi Version line'inin MAX'inda
+        # d) IsLatest tam 1 ve Instances."DataSequence"/"DataMajor|Minor|Patch" onu gosteriyor
         rows = psql(f'SELECT COUNT(*) FROM "{SCHEMA}"."InstancesData" '
                     f'WHERE "InstanceId" = \'{pid}\' AND "IsLatest"')
         if int(rows[0]) != 1:
             failures.append(f"it{it:02d}: IsLatest satir sayisi {rows[0]} != 1")
-        rows = psql(f'SELECT COUNT(*) FROM "{SCHEMA}"."InstancesData" l '
-                    f'WHERE l."InstanceId" = \'{pid}\' AND l."IsLatest" '
-                    f'AND l."VersionNo" <> (SELECT MAX(d."VersionNo") FROM "{SCHEMA}"."InstancesData" d '
-                    f'WHERE d."InstanceId" = l."InstanceId" AND d."Version" = l."Version")')
+        rows = psql(f'SELECT COUNT(*) FROM "{SCHEMA}"."Instances" i '
+                    f'JOIN "{SCHEMA}"."InstancesData" d ON d."InstanceId" = i."Id" AND d."IsLatest" '
+                    f'WHERE i."Id" = \'{pid}\' AND (i."DataSequence" IS DISTINCT FROM d."Sequence" '
+                    f'OR i."DataMajor" IS DISTINCT FROM d."Major" OR i."DataMinor" IS DISTINCT FROM d."Minor" '
+                    f'OR i."DataPatch" IS DISTINCT FROM d."Patch")')
         if rows and int(rows[0]) != 0:
-            failures.append(f"it{it:02d}: IsLatest kendi line'inin MAX VersionNo'sunda degil")
+            failures.append(f"it{it:02d}: Instances data head'i IsLatest satirini gostermiyor")
 
         # e) Kayipsiz merge + siralilik probe'u + sayac
         rows = psql(f'SELECT "Data" FROM "{SCHEMA}"."InstancesData" '
@@ -402,7 +401,7 @@ def main():
         for f in db_failures:
             print(f"  {f}")
     else:
-        print("DB assertleri  : PASS (satir matematigi, VersionNo, DataHash, IsLatest, "
+        print("DB assertleri  : PASS (satir matematigi, Sequence, DataHash, IsLatest/head, "
               "kayipsiz merge, sayac, Busy yok)")
 
     verdict = passed == len(results) and not db_failures

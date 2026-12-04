@@ -10,8 +10,9 @@ Dogruladigi gelistirmeler (vnext feature/busy-as-mutex-locking):
      updateCount >= updateThreshold gate'i ateslenir (F1 fix).
   2. updateData instance status'una ASLA dokunmaz          -> firtina sonrasi hicbir
      instance Busy'de takili kalmaz (F1a/F8 fix).
-  3. Eszamanli InstanceData yazimlari                      -> VersionNo'lar ardisik ve
-     teksiz, IsLatest tam 1 satir (explicit write service + FOR UPDATE lock).
+  3. Eszamanli InstanceData yazimlari                      -> Sequence instance basina
+     ardisik ve teksiz, IsLatest tam 1 satir ve Instances data head'i onu gosterir
+     (explicit write service + FOR UPDATE lock; vnext Faz 5A).
   4. Sayac tutarliligi                                     -> kabul edilen (202) her
      updateData tam 1 artis; final updateCount == kabul sayisi (kayip/cift artis yok).
   5. Aktif subflow'da updateData data-only                 -> state degismez, subflow
@@ -243,22 +244,29 @@ def db_asserts(results, threshold):
             continue
         it = r["it"]
 
-        # a) VersionNo line-scoped teksiz/ardisik: HER Version grubu icinde 1..k
-        rows = psql(f'SELECT "Version", COUNT(*), MAX("VersionNo"), MIN("VersionNo"), '
-                    f'COUNT(DISTINCT "VersionNo") '
+        # a) Sequence instance basina teksiz/ardisik 1..COUNT(*) (vnext Faz 5A; eskiden Version
+        #    grubu icinde VersionNo 1..k idi)
+        rows = psql(f'SELECT COUNT(*), MAX("Sequence"), MIN("Sequence"), COUNT(DISTINCT "Sequence") '
                     f'FROM "subflow_orchestration_parent"."InstancesData" '
-                    f'WHERE "InstanceId" = \'{pid}\' GROUP BY "Version"')
-        for line in rows:
-            ver, lcnt, lmx, lmn, ldst = line.split("|")
-            if not (int(lcnt) == int(lmx) == int(ldst)) or int(lmn) != 1:
-                failures.append(f"it{it:02d}: VersionNo line tutarsiz — {ver}: "
-                                f"count={lcnt} min={lmn} max={lmx} distinct={ldst} (bosluk/cift!)")
+                    f'WHERE "InstanceId" = \'{pid}\'')
+        scnt, smx, smn, sdst = (int(x) for x in rows[0].split("|"))
+        if not (scnt == smx == sdst) or smn != 1:
+            failures.append(f"it{it:02d}: Sequence tutarsiz — count={scnt} min={smn} max={smx} "
+                            f"distinct={sdst} (bosluk/cift!)")
 
-        # b) IsLatest tam 1
+        # b) IsLatest tam 1 ve Instances."DataSequence"/"DataMajor|Minor|Patch" onu gosteriyor
         rows = psql(f'SELECT COUNT(*) FROM "subflow_orchestration_parent"."InstancesData" '
                     f'WHERE "InstanceId" = \'{pid}\' AND "IsLatest"')
         if int(rows[0]) != 1:
             failures.append(f"it{it:02d}: IsLatest satir sayisi {rows[0]} != 1")
+        rows = psql(f'SELECT COUNT(*) FROM "subflow_orchestration_parent"."Instances" i '
+                    f'JOIN "subflow_orchestration_parent"."InstancesData" d '
+                    f'ON d."InstanceId" = i."Id" AND d."IsLatest" '
+                    f'WHERE i."Id" = \'{pid}\' AND (i."DataSequence" IS DISTINCT FROM d."Sequence" '
+                    f'OR i."DataMajor" IS DISTINCT FROM d."Major" OR i."DataMinor" IS DISTINCT FROM d."Minor" '
+                    f'OR i."DataPatch" IS DISTINCT FROM d."Patch")')
+        if rows and int(rows[0]) != 0:
+            failures.append(f"it{it:02d}: Instances data head'i IsLatest satirini gostermiyor")
 
         # c) Sayac == kabul edilen 202 sayisi (kayip artis yok). Gate atesledikten sonra
         #    subflow'da atilan data-only probe sayaci ARTIRMAZ (task'lar atlanir).
@@ -339,7 +347,7 @@ def main():
         for f in db_failures:
             print(f"  {f}")
     else:
-        print("DB assertleri  : PASS (VersionNo ardisik/teksiz, IsLatest=1, sayac=kabul, Busy yok)")
+        print("DB assertleri  : PASS (Sequence ardisik/teksiz, IsLatest=1 = head, sayac=kabul, Busy yok)")
 
     verdict = passed == len(results) and not db_failures
     print("=" * 64)

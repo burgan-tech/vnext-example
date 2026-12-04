@@ -26,6 +26,23 @@ only — no MockLab, no external dependency: the cost measured is the runtime's 
 | `history-none` | `dbcost-history-none` (`history: none`) | `POST start?sync=true` → `h-run` (2 onEntry tasks) → `h-done` | 2 | 2 | The existing "collect, write once" buffer the plan generalises |
 | `history-full` | `dbcost-history-full` | same shape, full history | 2 | 2 | Control row for `history-none` |
 
+**Read rows (Phase 5A).** One GET on a settled instance, with nothing written. Setup: start (plus, for the
+version rows, `go` and `finish {finishedBy}`, so the instance holds 3 data rows: 1.0.0, 1.1.0, 1.2.0). Then one
+unmeasured GET of the same URL to take its ETag and warm the caches, the pause, and the measured GET. Each row
+asserts its status (304 or 200), so a row cannot quietly measure the wrong path. `InstancesData` /
+`InstanceTasks` rows are the instance's lifetime totals, not the GET's; only `total` is capped.
+
+| Row | Flow (key) | What is measured |
+|---|---|---|
+| `get-instance-304` | `dbcost-manual-hop` | `GET …/instances/{id}` with a matching `If-None-Match` → 304 |
+| `get-instance-304-rowsec` | `ige-secured` (instance-get-etag-lab, `rowSecurity`) | same, as the owner (role `ige-reader`, `x-ige-owner`) → 304 |
+| `get-instance-200-extended` | `ige-extended` 1.0.1 (instance-get-etag-lab, flow-defined GetInstance extension; MockLab) | `GET …/instances/{id}` with a matching `If-None-Match`, extension answer unchanged → **200** (a read an extension applies to is never 304) |
+| `get-instance-200` | `dbcost-manual-hop` | `GET …/instances/{id}` without `If-None-Match` → 200 |
+| `data-function-304` | `dbcost-manual-hop` | `GET …/functions/data` with a matching `If-None-Match` → 304 |
+| `state-function-304` | `dbcost-manual-hop` | `GET …/functions/state` with a matching `If-None-Match` → 304 |
+| `get-instance-version` | `dbcost-manual-hop` | `GET …/instances/{id}?version=1.0.0`, an older version of 3 → 200 |
+| `data-function-version` | `dbcost-manual-hop` | `GET …/functions/data?version=1.0.0`, an older version of 3 → 200 |
+
 Hops count every transition executed, children included. A row's setup (the start of the instance it
 then measures a transition on) is not measured: the test pauses `DBCOST_PAUSE_MS` (1500) after setup
 so the start's post-commit tail leaves the window.
@@ -123,9 +140,40 @@ VNEXT_BASE_URL=http://localhost:4201 dotnet test tests/Core.IntegrationTests --f
 
 ## Results
 
-> **This branch needs the single-commit-hop Phase 4 runtime** (vnext `claude/single-commit-hop-phase4-0ee862`,
-> `46b2e3fe` or later): `dbcost-ceilings.json` holds the Phase 4 numbers, so a Phase 2/3 runtime fails
-> `subprocess-sync` and `subprocess-later` on `total`, and a runtime before Phase 2 fails most rows.
+> **This branch needs the single-commit-hop Phase 5A runtime** (vnext `claude/single-commit-hop-phase5a-d5cb28`,
+> `af795690` or later). The write rows hold the Phase 4 numbers (5A leaves them unchanged). The read rows hold
+> the 5A numbers, so an older runtime fails `get-instance-304` (and `-rowsec`), and its `?version=` rows read every
+> body. A Phase 2/3 runtime also fails `subprocess-sync` and `subprocess-later`.
+
+### Read rows — 2026-12-03, vnext Phase 5A `af795690` (DB `vNext_dbcost13`)
+
+`DBCOST_ROUNDS=3`, 7/7 passed, all three rounds equal. The "expected" column is the runtime handoff
+(`instance-data-head-on-instance-row.md`). The SQL column comes from the spans' `db_statement`, read once in
+OpenObserve for each request type.
+
+| row | SELECT | **total** | per round | expected (handoff) | SQL |
+|---|--:|--:|---|---|---|
+| get-instance-304 | 1 | **1** | 1 / 1 / 1 | 1 | one projection of `Instances` (the "inst-v1" fingerprint) |
+| get-instance-304-rowsec | 2 | **2** | 2 / 2 / 2 | 1 + 1 row-security probe | 2 SELECTs; statements not inspected (handoff: projection + row-rule probe) |
+| get-instance-200 | 2 | **2** | 2 / 2 / 2 | — | instance load, correlations |
+| data-function-304 | 1 | **1** | 1 / 1 / 1 | 1, no `InstancesData` | `Instances` + an `EXISTS` on `InstancesCorrelations`; **no `InstancesData`** |
+| state-function-304 | 1 | **1** | 1 / 1 / 1 | unchanged | `Instances` + correlation `EXISTS` / counts |
+| get-instance-version | 4 | **4** | 4 / 4 / 4 | 4 | instance + latest row, correlations, `SELECT DISTINCT "Version"` candidates, the one row (`WHERE "Version" = @resolved … LIMIT 1`) |
+| data-function-version | 4 | **4** | 4 / 4 / 4 | 4 | same four |
+| get-instance-200-extended | — | **not run** | — | `200`; flow-defined extension: 3 (projection, then the full path); core `Global`: 2 | ceiling `total` 3 from the handoff, not measured (vnext `974ecc0b`) |
+
+The handoff gives the pre-5A numbers but this branch did not run on master: GET 304 was 2 (+ full body
+build), the data function 304 was 1 (joined the `IsLatest` row), and `?version=` older was 3 with all N bodies.
+The ceilings (`total`) are the measured values above, except `get-instance-200-extended`.
+
+`get-instance-200-extended` covers vnext `974ecc0b`: a GET that any extension applies to is always 200 and takes
+the full path, even when its body has not changed. Its ceiling (3) is the handoff's number for a flow-defined
+extension, not a measurement. Replace it with the measured value on the first run. It needs MockLab: the row seeds
+the `instance-get-etag` collection, which answers the same stamp per instance, so the extension output really is
+unchanged. The row asserts 200.
+- On `af795690` the row answers 304 from the projection alone (1 command), and the status assertion fails.
+- On `829c93dc` it answers 304 on the body hash, and also fails.
+- Before `974ecc0b` this row was named `get-instance-304-extended`.
 
 ### Phase comparison — total `Db.*` spans per request
 

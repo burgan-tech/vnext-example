@@ -27,6 +27,14 @@ public class DbCostLabTests : WorkflowTestBase
     private const string SubFlowParent = "dbcost-subflow-parent";
     private const string SubProcessParent = "dbcost-subprocess-parent";
     private const string SubProcessLater = "dbcost-subprocess-later";
+    private const string Secured = "ige-secured";
+    private const string Extended = "ige-extended";
+
+    /// <summary>The row-security caller of the <c>get-instance-304-rowsec</c> row (rule: role + owner header).</summary>
+    private static readonly Dictionary<string, string> SecuredReader = new()
+    {
+        ["sub"] = "dbcost-alice", ["act_sub"] = "dbcost-alice", ["role"] = "ige-reader", ["x-ige-owner"] = "dbcost-alice",
+    };
 
     private static readonly TimeSpan Pause =
         TimeSpan.FromMilliseconds(int.TryParse(System.Environment.GetEnvironmentVariable("DBCOST_PAUSE_MS"), out var ms) ? ms : 1500);
@@ -58,6 +66,15 @@ public class DbCostLabTests : WorkflowTestBase
         ["subprocess-later-callback"] = new(SubProcessLater, "PATCH child finish → parent receives completion", Hops: 1, Tasks: 0),
         ["history-none"] = new("dbcost-history-none", "POST start?sync=true (history: none, 2 onEntry tasks)", Hops: 2, Tasks: 2),
         ["history-full"] = new("dbcost-history-full", "POST start?sync=true (same shape, full history)", Hops: 2, Tasks: 2),
+        // Reads (Phase 5A): one request on a settled instance, nothing written.
+        ["get-instance-304"] = new(ManualHop, "GET instance, matching If-None-Match → 304", Hops: 0, Tasks: 0),
+        ["get-instance-304-rowsec"] = new(Secured, "GET instance, matching If-None-Match → 304 (rowSecurity)", Hops: 0, Tasks: 0),
+        ["get-instance-200-extended"] = new(Extended, "GET instance, matching If-None-Match → 200 (flow-defined GetInstance extension, unchanged output: never 304)", Hops: 0, Tasks: 0),
+        ["get-instance-200"] = new(ManualHop, "GET instance, no If-None-Match → 200", Hops: 0, Tasks: 0),
+        ["data-function-304"] = new(ManualHop, "GET functions/data, matching If-None-Match → 304", Hops: 0, Tasks: 0),
+        ["state-function-304"] = new(ManualHop, "GET functions/state, matching If-None-Match → 304", Hops: 0, Tasks: 0),
+        ["get-instance-version"] = new(ManualHop, "GET instance ?version=1.0.0 (3 data rows) → 200", Hops: 0, Tasks: 0),
+        ["data-function-version"] = new(ManualHop, "GET functions/data ?version=1.0.0 (3 data rows) → 200", Hops: 0, Tasks: 0),
     };
 
     public static TheoryData<string> Rows()
@@ -125,8 +142,9 @@ public class DbCostLabTests : WorkflowTestBase
             {
                 if (!PublishVerdicts.ContainsKey(flow))
                 {
+                    var lab = flow.StartsWith("ige-", StringComparison.Ordinal) ? "instance-get-etag-lab" : "dbcost-lab";
                     var path = Path.Combine(Path.GetDirectoryName(DbCostCeilings.FilePath)!, "..", "..", "..", "..",
-                        "core", "Workflows", "dbcost-lab", $"{flow}.json");
+                        "core", "Workflows", lab, $"{flow}.json");
                     var (status, body) = await SendRawJsonAsync(HttpMethod.Post, "api/v1/definitions/publish",
                         await File.ReadAllTextAsync(path));
                     published |= (int)status is >= 200 and < 300;
@@ -213,6 +231,23 @@ public class DbCostLabTests : WorkflowTestBase
                     $"{flow} never completed — {await DescribeAsync(flow, id)}");
                 return await CloseAsync(window, [flow], [id], [trace]);
             }
+            case "get-instance-304":
+                return await MeasureReadAsync(ManualHop, "", conditional: true, HttpStatusCode.NotModified);
+            case "get-instance-304-rowsec":
+                return await MeasureReadAsync(Secured, "", conditional: true, HttpStatusCode.NotModified, SecuredReader);
+            case "get-instance-200-extended":
+                await InstanceGetEtagLab.IgeStampMock.EnsureSeededAsync(); // stable stamp per instance: the output does not change
+                return await MeasureReadAsync(Extended, "", conditional: true, HttpStatusCode.OK);
+            case "get-instance-200":
+                return await MeasureReadAsync(ManualHop, "", conditional: false, HttpStatusCode.OK);
+            case "data-function-304":
+                return await MeasureReadAsync(ManualHop, "/functions/data", conditional: true, HttpStatusCode.NotModified);
+            case "state-function-304":
+                return await MeasureReadAsync(ManualHop, "/functions/state", conditional: true, HttpStatusCode.NotModified);
+            case "get-instance-version":
+                return await MeasureReadAsync(ManualHop, "?version=1.0.0", conditional: false, HttpStatusCode.OK, older: true);
+            case "data-function-version":
+                return await MeasureReadAsync(ManualHop, "/functions/data?version=1.0.0", conditional: false, HttpStatusCode.OK, older: true);
             default:
                 throw new ArgumentOutOfRangeException(nameof(row), row, "unknown DbCostLab row");
         }
@@ -229,6 +264,48 @@ public class DbCostLabTests : WorkflowTestBase
         var trace = await RunSyncAsync(flow, id, transition);
         await WaitForInstanceStateAsync(flow, id, restState);
         await WaitUntilSettledAsync(flow, id);
+        return await CloseAsync(window, [flow], [id], [trace]);
+    }
+
+    /// <summary>
+    /// A read row: starts an instance (not measured) — for <paramref name="older"/> runs it to <c>m-done</c>, so it
+    /// holds three data rows (1.0.0, 1.1.0, 1.2.0) and <c>?version=1.0.0</c> is an older one — settles it, reads
+    /// <c>{instance}{suffix}</c> once to take its ETag (and warm the caches), pauses, then measures ONE GET of the
+    /// same URL, conditional or not. The expected status is asserted so a row never measures the wrong path.
+    /// </summary>
+    private async Task<Measured> MeasureReadAsync(
+        string flow, string suffix, bool conditional, HttpStatusCode expected,
+        IReadOnlyDictionary<string, string>? caller = null, bool older = false)
+    {
+        var (startStatus, startBody, _, _) = await SendTracedAsync(HttpMethod.Post,
+            $"api/v1/{TestDomain.Name}/workflows/{flow}/instances/start?sync=true",
+            new
+            {
+                key = $"dbcost-{Guid.NewGuid():N}", tags = new[] { "dbcost-lab" },
+                attributes = caller is null ? (object)new { } : new { owner = caller["x-ige-owner"] },
+            },
+            caller);
+        Assert.True((int)startStatus < 300, $"start {flow} answered {(int)startStatus}: {startBody}");
+        var id = JsonDocument.Parse(startBody).RootElement.GetProperty("id").GetString()!;
+        if (older)
+        {
+            // go writes a row through its task; finish needs a body to write one (a task-less hop with no data
+            // change writes none) — three rows, so the pinned read has bodies it must NOT load.
+            await RunSyncAsync(flow, id, "go");
+            await RunSyncAsync(flow, id, "finish", new { finishedBy = "dbcost" });
+            Assert.Equal(3, await CountDataRowsAsync(flow, id));
+        }
+
+        var url = $"api/v1/{TestDomain.Name}/workflows/{flow}/instances/{id}{suffix}";
+        var (primeStatus, primeBody, _, etag) = await SendTracedAsync(HttpMethod.Get, url, null, caller);
+        Assert.True(primeStatus == HttpStatusCode.OK && etag is not null, $"GET {url} answered {(int)primeStatus}, ETag {etag}: {primeBody}");
+        await Task.Delay(Pause); // let the start's post-commit tail leave the window
+
+        var headers = new Dictionary<string, string>(caller ?? new Dictionary<string, string>());
+        if (conditional) headers["If-None-Match"] = etag!;
+        var window = Open();
+        var (status, body, trace, _) = await SendTracedAsync(HttpMethod.Get, url, null, headers);
+        Assert.True(status == expected, $"measured GET {url} answered {(int)status}, expected {(int)expected}: {body}");
         return await CloseAsync(window, [flow], [id], [trace]);
     }
 
@@ -250,7 +327,7 @@ public class DbCostLabTests : WorkflowTestBase
 
     private async Task<(string Id, string TraceId)> StartTracedAsync(string flow, bool sync)
     {
-        var (status, body, trace) = await SendTracedAsync(HttpMethod.Post,
+        var (status, body, trace, _) = await SendTracedAsync(HttpMethod.Post,
             $"api/v1/{TestDomain.Name}/workflows/{flow}/instances/start?sync={(sync ? "true" : "false")}",
             new { key = $"dbcost-{Guid.NewGuid():N}", tags = new[] { "dbcost-lab" }, attributes = new { } });
         Assert.True(status is HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.Accepted,
@@ -261,10 +338,10 @@ public class DbCostLabTests : WorkflowTestBase
         return (id, trace);
     }
 
-    private async Task<string> RunSyncAsync(string flow, string id, string transition)
+    private async Task<string> RunSyncAsync(string flow, string id, string transition, object? payload = null)
     {
-        var (status, body, trace) = await SendTracedAsync(HttpMethod.Patch,
-            $"api/v1/{TestDomain.Name}/workflows/{flow}/instances/{id}/transitions/{transition}?sync=true", new { });
+        var (status, body, trace, _) = await SendTracedAsync(HttpMethod.Patch,
+            $"api/v1/{TestDomain.Name}/workflows/{flow}/instances/{id}/transitions/{transition}?sync=true", payload ?? new { });
         Assert.True((int)status < 400, $"'{transition}' on {flow}/{id} was refused with {(int)status}: {body}");
         return trace;
     }
@@ -272,18 +349,25 @@ public class DbCostLabTests : WorkflowTestBase
     /// <summary>Sends a request with its own W3C <c>traceparent</c>, so its trace id is known exactly.</summary>
     /// <remarks>Also records the <c>x-request-id</c> it sent: the runtime carries it as baggage
     /// (<c>x_request_id</c>) onto lanes that hold no instance tag.</remarks>
-    private async Task<(HttpStatusCode Status, string Body, string TraceId)> SendTracedAsync(
-        HttpMethod method, string url, object body)
+    /// <remarks><paramref name="extraHeaders"/> are added to (or replace) the default caller headers; the returned
+    /// ETag is the response's <c>ETag</c> header (null when absent).</remarks>
+    private async Task<(HttpStatusCode Status, string Body, string TraceId, string? ETag)> SendTracedAsync(
+        HttpMethod method, string url, object? body, IReadOnlyDictionary<string, string>? extraHeaders = null)
     {
         var traceId = Guid.NewGuid().ToString("N");
         var headers = Headers();
+        if (extraHeaders is not null)
+            foreach (var (key, value) in extraHeaders) headers[key] = value;
         _requestIds.Add(headers["x-request-id"]);
-        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null) request.Content = JsonContent.Create(body);
         foreach (var (key, value) in headers) request.Headers.TryAddWithoutValidation(key, value);
         request.Headers.TryAddWithoutValidation("traceparent", $"00-{traceId}-{Guid.NewGuid().ToString("N")[..16]}-01");
 
         using var response = await _http.SendAsync(request);
-        return (response.StatusCode, await response.Content.ReadAsStringAsync(), traceId);
+        var etag = response.Headers.ETag?.ToString()
+                   ?? (response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() : null);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(), traceId, etag);
     }
 
     private async Task<string> ChildIdAsync(string parent)
